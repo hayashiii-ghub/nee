@@ -1,0 +1,99 @@
+import AppKit
+import AVFoundation
+import Carbon.HIToolbox
+
+final class Recorder {
+    private var recorder: AVAudioRecorder?
+    private let url = FileManager.default.temporaryDirectory.appendingPathComponent("nee-recording.wav")
+
+    func start() throws {
+        // The speech model takes 16 kHz mono, so record that directly and skip a conversion step.
+        let recorder = try AVAudioRecorder(url: url, settings: [
+            AVFormatIDKey: kAudioFormatLinearPCM,
+            AVSampleRateKey: 16_000,
+            AVNumberOfChannelsKey: 1,
+            AVLinearPCMBitDepthKey: 16,
+            AVLinearPCMIsFloatKey: false,
+            AVLinearPCMIsBigEndianKey: false
+        ])
+        recorder.isMeteringEnabled = true
+        guard recorder.record() else { throw CocoaError(.fileWriteUnknown) }
+        self.recorder = recorder
+    }
+
+    /// Loudness right now, 0 to 1.
+    var level: Float {
+        guard let recorder else { return 0 }
+        recorder.updateMeters()
+        return max(0, min(1, (recorder.averagePower(forChannel: 0) + 50) / 50))
+    }
+
+    func stop() -> URL {
+        recorder?.stop()
+        recorder = nil
+        return url
+    }
+}
+
+/// Sends the recording to a speech engine on this Mac that speaks the OpenAI transcription protocol.
+struct Transcriber {
+    private let base = URL(string: "http://127.0.0.1:\(Engine.port)")!
+
+    /// The engine takes a few seconds to load the model after launch; a dictation made in that window waits for it.
+    private func waitUntilReady() async throws {
+        for _ in 0..<100 {
+            if await Engine.isReady() { return }
+            try await Task.sleep(for: .milliseconds(300))
+        }
+        throw URLError(.cannotConnectToHost)
+    }
+
+    func transcribe(_ wav: URL) async throws -> String {
+        try await waitUntilReady()
+        let endpoint = base.appendingPathComponent("v1/audio/transcriptions")
+        let boundary = UUID().uuidString
+        var request = URLRequest(url: endpoint)
+        request.httpMethod = "POST"
+        request.setValue("multipart/form-data; boundary=\(boundary)", forHTTPHeaderField: "Content-Type")
+
+        var body = Data()
+        body.append(Data("--\(boundary)\r\nContent-Disposition: form-data; name=\"file\"; filename=\"audio.wav\"\r\nContent-Type: audio/wav\r\n\r\n".utf8))
+        body.append(try Data(contentsOf: wav))
+        body.append(Data("\r\n--\(boundary)--\r\n".utf8))
+
+        let (data, response) = try await URLSession.shared.upload(for: request, from: body)
+        guard (response as? HTTPURLResponse)?.statusCode == 200 else { throw URLError(.badServerResponse) }
+        struct Reply: Decodable { let text: String }
+        return try JSONDecoder().decode(Reply.self, from: data).text
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+}
+
+enum Paster {
+    enum Result { case sent, copied, failed }
+
+    static func openPermissionSettings() {
+        let options = [kAXTrustedCheckOptionPrompt.takeUnretainedValue() as String: true] as CFDictionary
+        _ = AXIsProcessTrustedWithOptions(options)
+        if let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility") {
+            NSWorkspace.shared.open(url)
+        }
+    }
+
+    static func paste(_ text: String) -> Result {
+        let pasteboard = NSPasteboard.general
+        pasteboard.clearContents()
+        guard pasteboard.setString(text, forType: .string) else { return .failed }
+        guard AXIsProcessTrusted(),
+              let source = CGEventSource(stateID: .combinedSessionState),
+              let down = CGEvent(keyboardEventSource: source, virtualKey: CGKeyCode(kVK_ANSI_V), keyDown: true),
+              let up = CGEvent(keyboardEventSource: source, virtualKey: CGKeyCode(kVK_ANSI_V), keyDown: false)
+        else { return .copied }
+
+        for event in [down, up] {
+            event.flags = .maskCommand
+            event.post(tap: .cghidEventTap)
+        }
+        return .sent
+    }
+}
