@@ -11,7 +11,14 @@ User guidance belongs in `README.md`; repository procedures belong here. Keep bo
 - Builds are signed with the self-signed certificate `nee Code Signing` from the login Keychain. It keeps the app's identity the same from build to build, so macOS keeps the Microphone and Accessibility grants across rebuilds and updates. Never export or log its private key. Without the certificate, `run` and `install` fall back to ad-hoc signing and the grants reset on every build; `package` refuses. A replacement certificate resets the grants once for everyone.
 - Preserve identity `work.hayashigoto.nee`. The pill must never become the key window or activate the app; the dictated text is pasted into whichever app has focus.
 - `Assets/nee.icon` follows the cc: icon: the same fills and layer treatment. The icon and menu bar template match the default pill outline with a narrow central slot.
-- Do not edit generated `.build/`, `dist/`, or `vendor/`.
+- Do not edit generated `.build/`, `dist/`, `vendor/`, or `site/.cloudflare/`.
+
+## Site
+
+- `site/` is the static site, built the same way as the cc: site: Vite+ with a small plugin in `site/vite.config.ts` that renders `index.html` from `src/document.ts`. The words are in `src/copy.ts` (English and Japanese) and the markup in `src/render.ts`. Keep what it says about requirements, the shortcut, and the model size in step with `README.md`. The fonts and the desktop backdrop in `site/public/nee/` are the files the cc: site uses.
+- Run it in Docker from the repository root (`compose.yaml`, image `dev-environment`): `docker compose run --rm dev bun install --frozen-lockfile`, `bun run check`, `bun run test` (builds first), and `docker compose run --rm --service-ports dev bun run dev` for `http://localhost:8797`. Stop the dev server when done. Check browser changes at desktop and phone widths, in both languages, with the preview controls.
+- `site/media/nee-og.html` owns the 1200×630 social image: open it on the dev server, capture it at that size, and save it as `site/public/nee/nee-og.png`.
+- `bun run cf:check` builds and dry-runs the domainless `nee-site-preview`; `cf:check:production` does the same for `nee-site` with `nee.shigoto.dev`. Neither publishes. Deploying or attaching the domain needs the owner's approval.
 
 ## Release
 

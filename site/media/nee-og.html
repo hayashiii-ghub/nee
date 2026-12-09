@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=1200, initial-scale=1" />
+    <title>nee social image</title>
+    <link rel="stylesheet" href="../src/styles/preview.css" />
+    <link rel="icon" href="../public/nee/nee-favicon.svg" type="image/svg+xml" />
+    <script type="module" src="./nee-og.ts"></script>
+    <style>
+      @font-face {
+        font-family: OGSerif;
+        src: url("/nee/instrument-serif-latin.woff2") format("woff2");
+        font-weight: 400;
+      }
+      @font-face {
+        font-family: OGSans;
+        src: url("/nee/geist-latin.woff2") format("woff2");
+        font-weight: 100 900;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      html,
+      body {
+        width: 1200px;
+        height: 630px;
+        margin: 0;
+        overflow: hidden;
+      }
+      body {
+        background: #030304;
+        color: #f2f0eb;
+        font-family: OGSans, sans-serif;
+        -webkit-font-smoothing: antialiased;
+      }
+      .og-artwork {
+        position: relative;
+        width: 1200px;
+        height: 630px;
+        overflow: hidden;
+      }
+      .og-brand {
+        position: absolute;
+        top: 24px;
+        left: 48px;
+        height: 44px;
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        font:
+          500 34px/1 OGSans,
+          sans-serif;
+        letter-spacing: -0.01em;
+      }
+      .og-artwork h1 {
+        position: absolute;
+        top: 84px;
+        left: 48px;
+        margin: 0;
+        font:
+          400 68px/1.08 OGSerif,
+          serif;
+        letter-spacing: -0.025em;
+      }
+      .og-product.preview {
+        position: absolute;
+        top: 180px;
+        left: 28px;
+        right: 28px;
+        width: auto;
+        margin: 0;
+      }
+      /* The image shows only the top of the screen, so the pill moves up to the lower edge of what is visible. */
+      .og-product .desktopPill {
+        top: 338px;
+        bottom: auto;
+      }
+      .og-product .desktopPill .pill {
+        --pill-width: 112px;
+      }
+      .og-product .desktopWindow {
+        top: 96px;
+        left: 330px;
+        width: 520px;
+      }
+      .og-product .typedText {
+        font-size: 24px;
+      }
+      .og-product .caret {
+        animation: none;
+      }
+    </style>
+  </head>
+  <body>
+    <main class="og-artwork">
+      <div class="og-brand">
+        <img src="../public/nee/nee-mark.svg" width="58" height="20" alt="" />
+        <span>nee</span>
+      </div>
+      <h1>Dictation for your Mac</h1>
+      <figure class="og-product preview"></figure>
+    </main>
+  </body>
+</html>

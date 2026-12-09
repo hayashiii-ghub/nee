@@ -1,0 +1,573 @@
+/* The pill, at the app's proportions: 40×12 at rest with a 1.5pt slot, 48×15 while recording. */
+.pill {
+  --pill-width: 64px;
+  position: relative;
+  display: block;
+  flex: 0 0 auto;
+  width: var(--pill-width);
+  aspect-ratio: 40 / 12;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--pill, #a95660) 80%, transparent);
+  -webkit-backdrop-filter: blur(10px) saturate(1.4);
+  backdrop-filter: blur(10px) saturate(1.4);
+  box-shadow:
+    inset 0 1px 0 #ffffff40,
+    inset 0 0 0 0.5px #ffffff26,
+    0 3px 10px #0006;
+  transition: width 220ms ease;
+}
+.pill[data-phase="recording"] {
+  width: calc(var(--pill-width) * 1.2);
+  aspect-ratio: 48 / 15;
+}
+.pillSlot {
+  position: absolute;
+  inset: 43.75% 17.2%;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--pill, #a95660), black 48%);
+}
+.pill[data-phase="recording"] .pillSlot {
+  inset-block: 36%;
+  animation: pillTalk 1.6s ease-in-out infinite;
+}
+@keyframes pillTalk {
+  0%,
+  100% {
+    inset-block: 41.7%;
+  }
+  18% {
+    inset-block: 33%;
+  }
+  34% {
+    inset-block: 39%;
+  }
+  52% {
+    inset-block: 31.7%;
+  }
+  70% {
+    inset-block: 38%;
+  }
+  86% {
+    inset-block: 34.5%;
+  }
+}
+
+.textWindow {
+  overflow: hidden;
+  border: 1px solid #ffffff1a;
+  border-radius: 14px;
+  background: linear-gradient(145deg, #ffffff12, transparent 48%), rgb(28 32 39 / 72%);
+  -webkit-backdrop-filter: blur(22px) saturate(1.35);
+  backdrop-filter: blur(22px) saturate(1.35);
+  color: #f1f1ef;
+  text-align: left;
+  box-shadow:
+    0 20px 44px rgba(0, 0, 0, 0.3),
+    inset 0 1px 0 #ffffff46,
+    inset 0 0 0 1px #ffffff0b;
+}
+.miniWindowBar {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  height: 33px;
+  padding: 0 12px;
+  border-bottom: 1px solid #ffffff0d;
+  color: #a3a29e;
+  font:
+    10px "Nee Sans",
+    sans-serif;
+}
+.miniWindowBar i {
+  width: 5px;
+  height: 5px;
+  flex: 0 0 auto;
+  border-radius: 50%;
+  background: #6b6c70;
+}
+.miniWindowBar > span {
+  margin-left: 6px;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.typedText {
+  min-height: 5.4em;
+  margin: 0;
+  padding: 18px 20px 24px;
+  font-family: -apple-system, BlinkMacSystemFont, "Hiragino Kaku Gothic ProN", sans-serif;
+  font-size: clamp(13px, 1.45vw, 19px);
+  line-height: 1.7;
+  overflow-wrap: anywhere;
+}
+.caret {
+  display: inline-block;
+  width: 2px;
+  height: 1.15em;
+  margin-left: 2px;
+  vertical-align: -0.22em;
+  background: #f1f1efcc;
+  animation: caretBlink 1.1s steps(1) infinite;
+}
+@keyframes caretBlink {
+  50% {
+    opacity: 0;
+  }
+}
+
+.preview {
+  width: 100%;
+  color: #f2f0eb;
+}
+.preview * {
+  box-sizing: border-box;
+}
+.macDesktop {
+  padding: 8px;
+  border: 1px solid #50555a;
+  border-radius: 22px;
+  background: #0a0c0f;
+  box-shadow:
+    inset 0 1px 2px #a2a5a651,
+    0 24px 70px #0005;
+}
+.desktopScreen {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 1643 / 957;
+  overflow: hidden;
+  border-radius: 14px;
+}
+.desktopBackdrop {
+  position: absolute;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 62% top;
+}
+.desktopMenuMark {
+  position: absolute;
+  top: 0;
+  right: 25%;
+  height: 3.25%;
+  display: grid;
+  place-items: center;
+  padding-inline: 7px;
+  border-radius: 0 0 5px 5px;
+  background: #ffffff14;
+  color: #f2f3f1;
+}
+.desktopMenuMark svg {
+  width: 24px;
+  height: 15px;
+}
+.desktopWindow {
+  position: absolute;
+  top: 25%;
+  left: 31%;
+  width: 42%;
+}
+.desktopPill {
+  position: absolute;
+  bottom: 2.4%;
+  left: 50%;
+  transform: translateX(-50%);
+}
+.desktopPill .pill {
+  --pill-width: clamp(46px, 5.2vw, 74px);
+}
+
+.previewControls {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 30px;
+}
+.segmented,
+.swatches {
+  display: flex;
+  align-items: center;
+  border: 1px solid rgba(242, 240, 235, 0.11);
+  border-radius: 999px;
+}
+.segmented {
+  gap: 4px;
+  padding: 4px;
+}
+.segmented button {
+  min-height: 36px;
+  padding: 8px 15px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: #a3a29e;
+  cursor: pointer;
+  font: inherit;
+  font-size: 13px;
+  line-height: 1.4;
+  white-space: nowrap;
+  transition:
+    color 160ms ease,
+    background 160ms ease;
+}
+.segmented button[aria-pressed="true"] {
+  background: rgba(255, 255, 255, 0.065);
+  color: #f2f0eb;
+}
+.segmented button:hover {
+  color: #f2f0eb;
+  background: rgba(255, 255, 255, 0.075);
+}
+.swatches {
+  gap: 10px;
+  min-height: 46px;
+  padding: 4px 13px;
+}
+.swatch {
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: var(--swatch);
+  box-shadow: inset 0 0 0 1px #ffffff2e;
+  cursor: pointer;
+}
+.swatch[aria-pressed="true"] {
+  box-shadow:
+    inset 0 0 0 1px #ffffff2e,
+    0 0 0 2px #030304,
+    0 0 0 3.5px #f2f0eb;
+}
+.segmented button:focus-visible,
+.swatch:focus-visible {
+  outline: 2px solid #f2f0eb;
+  outline-offset: 3px;
+}
+.demoNote {
+  margin: 19px 0 0;
+  text-align: center;
+  color: #8b8b87;
+  font-size: 11px;
+  line-height: 1.6;
+}
+
+.workflow {
+  padding-top: 54px;
+  padding-bottom: 72px;
+}
+.journey {
+  padding: 44px 0 40px;
+  border-top: 1px solid var(--line);
+}
+.journey h2 {
+  margin: 0 0 38px;
+}
+.journeyTrack {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 34px minmax(0, 1fr) 34px minmax(0, 1.35fr);
+  align-items: center;
+  gap: 18px;
+}
+.journeyStop {
+  min-width: 0;
+  text-align: center;
+}
+.journeyArrow {
+  margin-top: -30px;
+  color: #8c8c88;
+  text-align: center;
+  font-size: 28px;
+}
+.stopLabel {
+  min-height: 34px;
+  margin: 20px 0 0;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.6;
+}
+.keyScene,
+.speakScene,
+.typedScene {
+  min-height: 170px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+}
+.keyScene kbd {
+  min-width: 58px;
+  height: 58px;
+  padding: 0 16px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid #404143;
+  border-bottom-width: 3px;
+  border-radius: 10px;
+  background: #101113;
+  color: #d4d3ce;
+  font:
+    15px "Nee Mono",
+    monospace;
+}
+.keyScene .wideKey {
+  min-width: 150px;
+}
+/* The Option sign is missing from the subset mono font; the system face draws it at key size. */
+.keyScene kbd:not(.wideKey) {
+  font:
+    22px -apple-system,
+    BlinkMacSystemFont,
+    sans-serif;
+}
+.speakScene .pill {
+  --pill-width: 132px;
+}
+.typedScene .textWindow {
+  width: 100%;
+  border-color: #343538;
+  border-radius: 11px;
+  background: #101113;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  box-shadow: none;
+}
+.typedScene .typedText {
+  min-height: 0;
+  padding: 18px 16px 22px;
+  font-size: 14px;
+}
+.flowNote {
+  margin: 34px 0 0;
+  text-align: center;
+  color: var(--dim);
+  font-size: 13px;
+  line-height: 1.7;
+}
+.storageFacts {
+  display: flex;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 30px;
+  margin: 0;
+  padding: 28px 0 0;
+  border-top: 1px solid var(--line);
+  list-style: none;
+  color: #aaa9a4;
+  font-size: 13px;
+}
+.storageFacts li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.storageFacts li > span {
+  color: #d3d1cb;
+}
+
+.visualSetup {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 40px;
+  margin: 42px 0;
+  padding: 0;
+  list-style: none;
+}
+.visualSetup > li {
+  min-width: 0;
+}
+.installDiagram {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 27px;
+  height: 145px;
+}
+.installArrow {
+  color: var(--dim);
+  font-size: 25px;
+}
+.applicationsFolder {
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  color: #aeb5ba;
+  font-size: 10px;
+}
+.folderIcon {
+  width: 70px;
+  height: 61px;
+  fill: #293c4a;
+  stroke: #8095a5;
+  stroke-width: 1;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.modelDiagram {
+  height: 145px;
+  border: 1px solid #343538;
+  border-radius: 11px;
+  background: #101113;
+  text-align: left;
+}
+.modelContent {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  margin: 24px 17px 16px;
+  font-size: 13px;
+}
+.modelSize {
+  padding: 5px 13px;
+  border-radius: 5px;
+  background: #44474b;
+  font-size: 11px;
+}
+.modelSource {
+  color: var(--dim);
+  font-size: 10px;
+  text-align: center;
+}
+.visualSetup h3 {
+  margin: 20px 0 0;
+  font-size: 14px;
+  line-height: 1.7;
+  font-weight: 500;
+}
+.visualSetup h3 > span {
+  margin-right: 12px;
+  color: var(--dim);
+  font:
+    11px "Nee Mono",
+    monospace;
+}
+
+@media (max-width: 1000px) and (min-width: 701px) {
+  .journeyTrack {
+    grid-template-columns: minmax(0, 1fr) 18px minmax(0, 1fr) 18px minmax(0, 1.45fr);
+    gap: 10px;
+  }
+  .keyScene kbd {
+    min-width: 46px;
+    height: 46px;
+    padding-inline: 10px;
+  }
+  .keyScene .wideKey {
+    min-width: 96px;
+  }
+  .speakScene .pill {
+    --pill-width: 104px;
+  }
+  .stopLabel {
+    font-size: 12px;
+  }
+}
+
+@media (max-width: 700px) {
+  .workflow {
+    padding-top: 20px;
+    padding-bottom: 42px;
+  }
+  .journey {
+    padding: 35px 0 34px;
+  }
+  .journey h2 {
+    margin-bottom: 22px;
+  }
+  .journeyTrack {
+    grid-template-columns: minmax(0, 1fr);
+    justify-items: center;
+    gap: 14px;
+  }
+  .journeyStop {
+    width: min(100%, 350px);
+  }
+  .journeyArrow {
+    margin: 0;
+    font-size: 24px;
+    line-height: 1;
+    transform: rotate(90deg);
+  }
+  .keyScene,
+  .speakScene,
+  .typedScene {
+    min-height: 96px;
+  }
+  .stopLabel {
+    min-height: 24px;
+    margin-top: 12px;
+    font-size: 12px;
+  }
+  .storageFacts {
+    justify-content: flex-start;
+    gap: 13px 22px;
+    font-size: 12px;
+  }
+  .visualSetup {
+    grid-template-columns: 1fr;
+    gap: 32px;
+    max-width: 330px;
+    margin-inline: auto;
+  }
+}
+
+@media (max-width: 600px) {
+  .macDesktop {
+    padding: 6px;
+    border-radius: 17px;
+  }
+  .desktopScreen {
+    aspect-ratio: auto;
+    height: 420px;
+    border-radius: 11px;
+  }
+  .desktopMenuMark {
+    right: 35%;
+    height: 20px;
+  }
+  .desktopMenuMark svg {
+    width: 21px;
+    height: 13px;
+  }
+  .desktopWindow {
+    top: 64px;
+    left: 14px;
+    width: calc(100% - 28px);
+  }
+  .desktopPill {
+    bottom: 14px;
+  }
+  .desktopPill .pill {
+    --pill-width: 58px;
+  }
+  .typedText {
+    font-size: 14px;
+  }
+  .previewControls {
+    gap: 9px;
+    margin-top: 23px;
+  }
+  .segmented button {
+    padding-inline: 11px;
+    font-size: 12px;
+  }
+  .demoNote {
+    margin-top: 16px;
+    font-size: 10px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pill,
+  .segmented button {
+    transition: none;
+  }
+  .pill[data-phase="recording"] .pillSlot,
+  .caret {
+    animation: none;
+  }
+}

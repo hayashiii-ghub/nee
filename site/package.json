@@ -1,0 +1,31 @@
+{
+  "name": "nee-site",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "node node_modules/cf/bin/cf dev",
+    "build": "node node_modules/cf/bin/cf build",
+    "check": "vp check",
+    "test": "bun run build && vp test run",
+    "cf:build:production": "node node_modules/cf/bin/cf build --mode production",
+    "cf:check": "node node_modules/cf/bin/cf build --mode preview && node node_modules/cf/bin/cf deploy --prebuilt --mode preview --worker nee-site-preview --dry-run",
+    "cf:check:production": "bun run cf:build:production && node node_modules/cf/bin/cf deploy --prebuilt --mode production --worker nee-site --dry-run"
+  },
+  "devDependencies": {
+    "@cloudflare/vite-plugin": "2.0.0-rc.7",
+    "@types/bun": "1.4.5",
+    "cf": "1.0.0-rc.7",
+    "typescript": "7.0.2",
+    "vite": "npm:@voidzero-dev/vite-plus-core@8.3.8001",
+    "vite-plus": "1.8.0"
+  },
+  "overrides": {
+    "vite": "npm:@voidzero-dev/vite-plus-core@8.3.8001",
+    "ws": "8.23.1"
+  },
+  "engines": {
+    "bun": "1.4.5"
+  },
+  "packageManager": "bun@1.4.5"
+}
