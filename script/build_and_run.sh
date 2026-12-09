@@ -76,7 +76,7 @@ cat >"$APP_CONTENTS/Info.plist" <<PLIST
   <key>NSPrincipalClass</key>
   <string>NSApplication</string>
   <key>NSMicrophoneUsageDescription</key>
-  <string>nee listens while you dictate and turns what you say into text on this Mac.</string>
+  <string>話した言葉を文字にするためにマイクを使います。音声はこのMacの中だけで処理します。</string>
   <key>NSAppTransportSecurity</key>
   <dict>
     <key>NSAllowsLocalNetworking</key>

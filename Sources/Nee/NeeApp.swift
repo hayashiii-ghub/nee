@@ -34,14 +34,13 @@ final class NeeApplication: NSObject, NSApplicationDelegate {
     }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
-        PillTint.migratePreviousSwatch()
         let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
         item.button?.image = Self.menuBarImage()
         let menu = NSMenu()
         let openItem = menu.addItem(withTitle: "ダッシュボードを開く", action: #selector(openDashboard), keyEquivalent: "")
         openItem.target = self
         menu.addItem(.separator())
-        menu.addItem(withTitle: "Quit nee", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
+        menu.addItem(withTitle: "nee を終了", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
         item.menu = menu
         statusItem = item
 
@@ -109,6 +108,8 @@ final class NeeApplication: NSObject, NSApplicationDelegate {
             handle(.finished)
             return
         }
+        // The engine may have died, or the model arrived after launch. It loads while the person talks.
+        if !engine.isRunning { _ = engine.start() }
         do {
             try recorder.start()
         } catch {
@@ -130,16 +131,19 @@ final class NeeApplication: NSObject, NSApplicationDelegate {
         levelTimer = nil
         let recording = recorder.stop()
         guard engine.isRunning else {
+            try? FileManager.default.removeItem(at: recording)
             pill.show(.idle, note: "音声エンジンに接続できません")
             handle(.finished)
             return
         }
         pill.show(.transcribing)
         Task {
+            // What was said should not stay on disk after it has been turned into text.
+            defer { try? FileManager.default.removeItem(at: recording) }
             do {
                 let text = try await transcriber.transcribe(recording)
                 if text.isEmpty {
-                    pill.show(.idle)
+                    pill.show(.idle, note: "聞き取れませんでした")
                 } else {
                     switch Paster.paste(text) {
                     case .sent: pill.show(.idle)
