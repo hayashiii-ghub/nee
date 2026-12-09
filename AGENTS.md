@@ -1,6 +1,6 @@
 # nee
 
-User guidance belongs in `README.md`; repository procedures belong here. Keep both minimal; ask before adding other documentation.
+User guidance belongs in `README.md`; repository procedures belong here. Keep both minimal; ask before adding other documentation. Retain `LICENSE` and `THIRD_PARTY_NOTICES.md`; both are copied into the app.
 
 ## Development
 

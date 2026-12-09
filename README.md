@@ -37,3 +37,5 @@ macOS 26以降・Apple Silicon。
 
 文字起こしは[Cohere Transcribe 2](https://huggingface.co/CohereLabs/cohere-transcribe-2.0)（Apache 2.0）を[CrispASR](https://github.com/CrispStrobe/CrispASR)（MIT）で動かしています。
 開発の手順は[AGENTS.md](AGENTS.md)へ。
+
+[MIT](LICENSE) · [第三者ライセンス](THIRD_PARTY_NOTICES.md)
