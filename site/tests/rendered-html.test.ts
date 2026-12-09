@@ -25,7 +25,7 @@ test("builds the nee site at the root with its social image and download link", 
 
   assert.ok(html.startsWith('<!DOCTYPE html>\n<html lang="en">'));
   assert.match(html, /<title>nee<\/title>/);
-  assert.match(html, /Dictation for your Mac/);
+  assert.match(html, /Give your Mac a mouth/);
   assert.match(html, /property="og:url" content="https:\/\/nee\.shigoto\.dev\/"/);
   assert.ok(html.includes(`property="og:image" content="${ogURL}"`));
   assert.ok(html.includes(`name="twitter:image" content="${ogURL}"`));
