@@ -8,11 +8,11 @@ final class Engine {
         .appendingPathComponent("nee/models", isDirectory: true)
 
     enum Readiness: String {
-        case stopped = "停止中"
-        case modelMissing = "モデル未設定"
-        case loading = "モデルを読み込み中"
-        case unavailable = "応答なし"
-        case ready = "準備完了"
+        case stopped = "Stopped"
+        case modelMissing = "No model"
+        case loading = "Loading model…"
+        case unavailable = "Not responding"
+        case ready = "Ready"
     }
 
     private var process: Process?

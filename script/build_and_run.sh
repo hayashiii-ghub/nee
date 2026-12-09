@@ -1,38 +1,64 @@
 #!/usr/bin/env bash
-# usage: build_and_run.sh [run|install]
+# usage: build_and_run.sh [run|install|package]
 # run builds dist/nee.app and opens it. install also copies it to /Applications and opens that copy.
+# package builds release NEE_VERSION into dist/nee-macos.zip with a signed dist/appcast.xml, and opens nothing.
 set -euo pipefail
 
 MODE="${1:-run}"
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 APP_BUNDLE="$ROOT_DIR/dist/nee.app"
-APP_CONTENTS="$APP_BUNDLE/Contents"
 INSTALLED_APP="/Applications/nee.app"
 BUNDLE_ID="work.hayashigoto.nee"
 MIN_SYSTEM_VERSION="26.0"
 APP_VERSION="${NEE_VERSION:-0.0.0}"
+APP_VERSION="${APP_VERSION#v}"
+CONFIGURATION="debug"
+RELEASES_URL="https://github.com/hayashiii-ghub/nee/releases"
+SPARKLE_PUBLIC_ED_KEY="+/Yw2/TOUjKIkXQhtfUdx9lbtDrhb0LgCwcZdtpQs4M="
+# The matching private key stays in the login Keychain under this account. Never export or log it.
+SPARKLE_KEYCHAIN_ACCOUNT="work.hayashigoto.nee"
 ENGINE_DIR="$ROOT_DIR/vendor/crispasr"
+SPARKLE_FRAMEWORK="$ROOT_DIR/.build/artifacts/sparkle/Sparkle/Sparkle.xcframework/macos-arm64_x86_64/Sparkle.framework"
 
-if [[ "$MODE" != "run" && "$MODE" != "install" ]]; then
-  echo "usage: $0 [run|install]" >&2
-  exit 2
-fi
+case "$MODE" in
+  run|install) ;;
+  package)
+    # Sparkle compares versions, and 0.0.0 is what unversioned development builds carry.
+    if [[ ! "$APP_VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ || "$APP_VERSION" == "0.0.0" ]]; then
+      echo "usage: NEE_VERSION=v0.1.0 $0 package" >&2
+      exit 2
+    fi
+    CONFIGURATION="release"
+    APP_BUNDLE="$ROOT_DIR/dist/package/nee.app"
+    ;;
+  *)
+    echo "usage: $0 [run|install|package]" >&2
+    exit 2
+    ;;
+esac
+APP_CONTENTS="$APP_BUNDLE/Contents"
 if [[ ! -x "$ENGINE_DIR/crispasr" ]]; then
   echo "Speech engine not found. Run script/fetch_engine.sh first." >&2
   exit 1
 fi
 
 cd "$ROOT_DIR"
-swift build
-BUILD_BINARY="$(swift build --show-bin-path)/nee"
+swift build -c "$CONFIGURATION"
+BUILD_BINARY="$(swift build -c "$CONFIGURATION" --show-bin-path)/nee"
 
-# Both copies share the shortcut and the engine port, so neither may keep running.
-pkill -f "/nee.app/Contents/" >/dev/null 2>&1 || true
+if [[ "$MODE" != "package" ]]; then
+  # Both copies share the shortcut and the engine port, so neither may keep running.
+  pkill -f "/nee.app/Contents/" >/dev/null 2>&1 || true
+fi
 
 rm -rf "$APP_BUNDLE"
-mkdir -p "$APP_CONTENTS/MacOS" "$APP_CONTENTS/Helpers" "$APP_CONTENTS/Resources/crispasr"
+mkdir -p "$APP_CONTENTS/MacOS" "$APP_CONTENTS/Helpers" "$APP_CONTENTS/Frameworks" "$APP_CONTENTS/Resources/crispasr"
 cp "$BUILD_BINARY" "$APP_CONTENTS/MacOS/nee"
+# SwiftPM links Sparkle by @rpath but leaves the bundle's Frameworks folder off the search path.
+ditto "$SPARKLE_FRAMEWORK" "$APP_CONTENTS/Frameworks/Sparkle.framework"
+codesign --remove-signature "$APP_CONTENTS/MacOS/nee" >/dev/null 2>&1 || true
+install_name_tool -add_rpath "@executable_path/../Frameworks" "$APP_CONTENTS/MacOS/nee"
 # crispasr loads libc2pa_c.dylib from its own folder.
 cp "$ENGINE_DIR/crispasr" "$ENGINE_DIR/libc2pa_c.dylib" "$APP_CONTENTS/Helpers/"
 cp "$ENGINE_DIR/LICENSE" "$ENGINE_DIR/THIRD_PARTY_NOTICES.txt" "$APP_CONTENTS/Resources/crispasr/"
@@ -69,6 +95,12 @@ cat >"$APP_CONTENTS/Info.plist" <<PLIST
   <string>APPL</string>
   <key>LSMinimumSystemVersion</key>
   <string>$MIN_SYSTEM_VERSION</string>
+  <key>SUFeedURL</key>
+  <string>$RELEASES_URL/latest/download/appcast.xml</string>
+  <key>SUPublicEDKey</key>
+  <string>$SPARKLE_PUBLIC_ED_KEY</string>
+  <key>SUEnableAutomaticChecks</key>
+  <true/>
   <key>NSHighResolutionCapable</key>
   <true/>
   <key>LSUIElement</key>
@@ -76,7 +108,7 @@ cat >"$APP_CONTENTS/Info.plist" <<PLIST
   <key>NSPrincipalClass</key>
   <string>NSApplication</string>
   <key>NSMicrophoneUsageDescription</key>
-  <string>話した言葉を文字にするためにマイクを使います。音声はこのMacの中だけで処理します。</string>
+  <string>nee listens while you dictate and turns what you say into text on this Mac.</string>
   <key>NSAppTransportSecurity</key>
   <dict>
     <key>NSAllowsLocalNetworking</key>
@@ -91,10 +123,36 @@ for target in "$APP_CONTENTS/Helpers/libc2pa_c.dylib" "$APP_CONTENTS/Helpers/cri
 done
 codesign --verify --deep --strict "$APP_BUNDLE"
 
-if [[ "$MODE" == "install" ]]; then
-  rm -rf "$INSTALLED_APP"
-  ditto "$APP_BUNDLE" "$INSTALLED_APP"
-  /usr/bin/open "$INSTALLED_APP"
-else
-  /usr/bin/open -n "$APP_BUNDLE"
-fi
+case "$MODE" in
+  install)
+    rm -rf "$INSTALLED_APP"
+    ditto "$APP_BUNDLE" "$INSTALLED_APP"
+    /usr/bin/open "$INSTALLED_APP"
+    ;;
+  run)
+    /usr/bin/open -n "$APP_BUNDLE"
+    ;;
+  package)
+    ZIP_PATH="$ROOT_DIR/dist/nee-macos.zip"
+    APPCAST_PATH="$ROOT_DIR/dist/appcast.xml"
+    work_dir="$(mktemp -d)"
+    trap 'rm -rf "$work_dir"' EXIT
+    rm -f "$ZIP_PATH" "$APPCAST_PATH"
+    COPYFILE_DISABLE=1 ditto -c -k --keepParent --norsrc --noextattr --noqtn --noacl "$APP_BUNDLE" "$ZIP_PATH"
+    ditto -x -k "$ZIP_PATH" "$work_dir/check"
+    codesign --verify --deep --strict "$work_dir/check/nee.app"
+    # generate_appcast describes every archive in a folder, so it gets one holding only this zip.
+    mkdir "$work_dir/archives"
+    cp "$ZIP_PATH" "$work_dir/archives/"
+    "$ROOT_DIR/.build/artifacts/sparkle/Sparkle/bin/generate_appcast" \
+      --account "$SPARKLE_KEYCHAIN_ACCOUNT" \
+      --download-url-prefix "$RELEASES_URL/download/v$APP_VERSION/" \
+      --link "$RELEASES_URL" \
+      --maximum-deltas 0 \
+      -o "$APPCAST_PATH" \
+      "$work_dir/archives"
+    [[ -f "$APPCAST_PATH" ]] || { echo "generate_appcast did not write $APPCAST_PATH" >&2; exit 1; }
+    echo "$ZIP_PATH"
+    echo "$APPCAST_PATH"
+    ;;
+esac

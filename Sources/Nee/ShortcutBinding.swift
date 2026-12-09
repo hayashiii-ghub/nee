@@ -36,10 +36,10 @@ struct ShortcutBinding: Codable, Equatable {
     var validationMessage: String? {
         guard keyCode < 128, !Self.modifierKeyCodes.contains(keyCode),
               modifiers & ~Self.supportedModifiers == 0 else {
-            return "キーと修飾キーを組み合わせてください。"
+            return "Choose a keyboard shortcut."
         }
         guard modifiers & Self.requiredModifiers != 0 || Self.functionKeys[keyCode] != nil else {
-            return "⌘・⌥・⌃ のいずれかを加えてください。"
+            return "Include Command, Option, or Control."
         }
         return nil
     }

@@ -28,11 +28,11 @@ enum PillTint {
 }
 
 enum PillSwatch: String, CaseIterable {
-    case blush = "淡いピンク"
-    case rosePink = "ローズピンク"
-    case rose = "ナチュラルローズ"
-    case mauve = "モーヴ"
-    case violet = "バイオレット"
+    case blush = "Blush"
+    case rosePink = "Rose pink"
+    case rose = "Natural rose"
+    case mauve = "Mauve"
+    case violet = "Violet"
 
     var value: Int {
         switch self {
@@ -57,9 +57,9 @@ struct PillTintControl: View {
             }
             Divider().frame(height: 18)
             if custom >= 0, !PillSwatch.allCases.contains(where: { $0.value == custom }) {
-                swatchButton(value: custom, title: "作った色")
+                swatchButton(value: custom, title: "Custom color")
             }
-            ColorPicker("好きな色を作る", selection: Binding(
+            ColorPicker("Choose a custom color", selection: Binding(
                 get: { PillTint.color(custom >= 0 ? custom : tint) },
                 set: { color in
                     guard let value = PillTint.rgb(color) else { return }
@@ -68,7 +68,7 @@ struct PillTintControl: View {
                 }
             ), supportsOpacity: false)
             .labelsHidden()
-            .help("好きな色を作る")
+            .help("Choose a custom color")
         }
     }
 

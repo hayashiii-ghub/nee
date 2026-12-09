@@ -13,7 +13,14 @@ final class NeeApplication: NSObject, NSApplicationDelegate {
     private let transcriber = Transcriber()
     private let engine = Engine()
     private let pill = Pill()
-    private let dashboard = Dashboard()
+    private let updates = AppUpdateController()
+    private lazy var dashboard = PanelController(
+        title: "nee",
+        size: NSSize(width: 400, height: 400),
+        onClose: { [unowned self] in updates.clearResult() }
+    ) { [unowned self] close in
+        DashboardView(model: pill.model, engine: engine, shortcut: shortcut, updates: updates, onClose: close)
+    }
     private lazy var shortcut = DictationShortcut(
         onDown: { [weak self] in self?.press() },
         onUp: { [weak self] in self?.release() }
@@ -37,10 +44,9 @@ final class NeeApplication: NSObject, NSApplicationDelegate {
         let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
         item.button?.image = Self.menuBarImage()
         let menu = NSMenu()
-        let openItem = menu.addItem(withTitle: "ダッシュボードを開く", action: #selector(openDashboard), keyEquivalent: "")
+        let openItem = menu.addItem(withTitle: "Settings", action: #selector(openDashboard), keyEquivalent: ",")
         openItem.target = self
-        menu.addItem(.separator())
-        menu.addItem(withTitle: "nee を終了", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
+        menu.addItem(withTitle: "Quit nee", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
         item.menu = menu
         statusItem = item
 
@@ -51,9 +57,17 @@ final class NeeApplication: NSObject, NSApplicationDelegate {
         pill.onRelease = { [weak self] in self?.release() }
         pill.show(.idle)
 
+        updates.onNeedsAttention = { [weak self] in self?.dashboard.show() }
+#if DEBUG
+        // Keep development checks off by default without replacing an explicit preference.
+        if UserDefaults.standard.object(forKey: "SUEnableAutomaticChecks") == nil {
+            updates.updater.automaticallyChecksForUpdates = false
+        }
+#endif
+        updates.start()
         shortcut.start()
         if !engine.start() {
-            pill.show(.idle, note: "エンジンまたはモデルが見つかりません")
+            pill.show(.idle, note: "Speech engine or model not found")
         }
     }
 
@@ -62,7 +76,7 @@ final class NeeApplication: NSObject, NSApplicationDelegate {
     }
 
     @objc private func openDashboard() {
-        dashboard.show(model: pill.model, engine: engine, shortcut: shortcut)
+        dashboard.show()
     }
 
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
@@ -104,7 +118,7 @@ final class NeeApplication: NSObject, NSApplicationDelegate {
     private func startRecording() {
         // Without access the recorder still runs but captures silence, which would look like nothing was heard.
         guard AVCaptureDevice.authorizationStatus(for: .audio) == .authorized else {
-            pill.show(.idle, note: "マイクの許可が必要です")
+            pill.show(.idle, note: "Microphone access needed")
             handle(.finished)
             return
         }
@@ -113,7 +127,7 @@ final class NeeApplication: NSObject, NSApplicationDelegate {
         do {
             try recorder.start()
         } catch {
-            pill.show(.idle, note: "録音を開始できませんでした")
+            pill.show(.idle, note: "Couldn’t start recording")
             handle(.finished)
             return
         }
@@ -132,7 +146,7 @@ final class NeeApplication: NSObject, NSApplicationDelegate {
         let recording = recorder.stop()
         guard engine.isRunning else {
             try? FileManager.default.removeItem(at: recording)
-            pill.show(.idle, note: "音声エンジンに接続できません")
+            pill.show(.idle, note: "Speech engine isn’t running")
             handle(.finished)
             return
         }
@@ -143,16 +157,16 @@ final class NeeApplication: NSObject, NSApplicationDelegate {
             do {
                 let text = try await transcriber.transcribe(recording)
                 if text.isEmpty {
-                    pill.show(.idle, note: "聞き取れませんでした")
+                    pill.show(.idle, note: "Didn’t catch that")
                 } else {
                     switch Paster.paste(text) {
                     case .sent: pill.show(.idle)
-                    case .copied: pill.show(.idle, note: "コピー済み（⌘Vで貼り付け）")
-                    case .failed: pill.show(.idle, note: "クリップボードにコピーできませんでした")
+                    case .copied: pill.show(.idle, note: "Copied. Press ⌘V to paste")
+                    case .failed: pill.show(.idle, note: "Couldn’t copy the text")
                     }
                 }
             } catch {
-                pill.show(.idle, note: "文字起こしできませんでした")
+                pill.show(.idle, note: "Couldn’t transcribe")
             }
             handle(.finished)
         }
