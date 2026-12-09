@@ -18,6 +18,9 @@ RELEASES_URL="https://github.com/hayashiii-ghub/nee/releases"
 SPARKLE_PUBLIC_ED_KEY="+/Yw2/TOUjKIkXQhtfUdx9lbtDrhb0LgCwcZdtpQs4M="
 # The matching private key stays in the login Keychain under this account. Never export or log it.
 SPARKLE_KEYCHAIN_ACCOUNT="work.hayashigoto.nee"
+# macOS ties the Microphone and Accessibility grants to the signature. This self-signed certificate keeps
+# it the same from build to build; an ad-hoc signature changes with every build and loses the grants.
+SIGNING_IDENTITY="${NEE_CODESIGN_IDENTITY:-nee Code Signing}"
 ENGINE_DIR="$ROOT_DIR/vendor/crispasr"
 SPARKLE_FRAMEWORK="$ROOT_DIR/.build/artifacts/sparkle/Sparkle/Sparkle.xcframework/macos-arm64_x86_64/Sparkle.framework"
 
@@ -38,6 +41,14 @@ case "$MODE" in
     ;;
 esac
 APP_CONTENTS="$APP_BUNDLE/Contents"
+
+if [[ "$SIGNING_IDENTITY" != "-" && "$(security find-identity -p codesigning)" != *"\"$SIGNING_IDENTITY\""* ]]; then
+  if [[ "$MODE" == "package" ]]; then
+    echo "signing identity \"$SIGNING_IDENTITY\" is not in the Keychain; a release signed without it would reset everyone's permissions" >&2
+    exit 1
+  fi
+  SIGNING_IDENTITY="-"
+fi
 if [[ ! -x "$ENGINE_DIR/crispasr" ]]; then
   echo "Speech engine not found. Run script/fetch_engine.sh first." >&2
   exit 1
@@ -119,7 +130,7 @@ cat >"$APP_CONTENTS/Info.plist" <<PLIST
 PLIST
 
 for target in "$APP_CONTENTS/Helpers/libc2pa_c.dylib" "$APP_CONTENTS/Helpers/crispasr" "$APP_BUNDLE"; do
-  codesign --force --sign "${NEE_CODESIGN_IDENTITY:--}" "$target"
+  codesign --force --sign "$SIGNING_IDENTITY" "$target"
 done
 codesign --verify --deep --strict "$APP_BUNDLE"
 

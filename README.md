@@ -7,7 +7,10 @@ macOS 26以降・Apple Silicon。
 
 ## アプリを受け取ったとき
 
-`nee.app` を「アプリケーション」に移したら、Macを操作できるAIに次の文を渡してください。
+[ダウンロード](https://github.com/hayashiii-ghub/nee/releases/latest)した `nee-macos.zip` を開き、`nee.app` を「アプリケーション」に移して起動します。
+Appleの公証は未対応です。初回起動がブロックされた場合は、信頼できる配布版か確かめて、macOSの**プライバシーとセキュリティ → このまま開く**を使います。
+
+音声モデル（約2.3GB）はアプリに含まれません。Macを操作できるAIに次の文を渡してください。
 
 > nee の音声モデルをセットアップして。`~/Library/Application Support/nee/models/` にモデルがなければ、[Cohere Transcribe 2 のモデル（約2.3GB）](https://huggingface.co/cstr/cohere-transcribe-2.0-GGUF/resolve/2965d8452a2b9f951439f66bc287ec469a4118af/cohere-transcribe-2-q8_0.gguf) をダウンロードして、取得完了後に `cohere-transcribe-2-q8_0.gguf` としてそのフォルダに置いて。nee を起動し直し、ローカルエンジンの `http://127.0.0.1:8793/health` が応答することを確認して。
 
