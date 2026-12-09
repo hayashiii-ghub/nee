@@ -28,7 +28,7 @@ final class DictationShortcut: ObservableObject {
 
     func start() {
         hotKey = register(binding)
-        error = hotKey == nil ? "\(binding.displayString) を登録できません。別のキーを選んでください。" : nil
+        error = hotKey == nil ? "Couldn’t register \(binding.displayString). Choose another shortcut." : nil
     }
 
     func beginEditing() {
@@ -53,7 +53,7 @@ final class DictationShortcut: ObservableObject {
         }
         guard let registration = register(candidate) else {
             start()
-            if hotKey != nil { error = "その組み合わせは使用中です。別のキーを選んでください。" }
+            if hotKey != nil { error = "That shortcut is unavailable. Choose another." }
             return
         }
         hotKey = registration

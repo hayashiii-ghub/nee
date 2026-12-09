@@ -183,7 +183,7 @@ private struct PillView: View {
                     if model.phase == .transcribing {
                         ProgressView().controlSize(.mini)
                             .tint(PillTint.mouthColor(tint))
-                            .accessibilityLabel("文字に変換中")
+                            .accessibilityLabel("Transcribing")
                     } else {
                         let recording = model.phase == .recording
                         let restGap = 1.5 + (model.isHovered ? size.height * 0.55 * 0.35 : 0)
@@ -194,7 +194,7 @@ private struct PillView: View {
                             .overlay { Capsule().stroke(.white.opacity(0.22), lineWidth: 0.4) }
                             .frame(width: size.width * 0.66, height: gap)
                             .animation(reduceMotion ? nil : .easeOut(duration: 0.085), value: gap)
-                            .accessibilityLabel(recording ? "録音中" : "nee")
+                            .accessibilityLabel(recording ? "Recording" : "nee")
                     }
                 }
         }

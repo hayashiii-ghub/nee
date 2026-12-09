@@ -18,10 +18,10 @@ struct ShortcutRecorder: NSViewRepresentable {
         button.onBegin = onBegin
         button.onCancel = onCancel
         button.onRecord = onRecord
-        button.title = isRecording ? "キーを押す…" : binding.displayString
-        button.setAccessibilityLabel("録音ショートカットを変更")
-        button.setAccessibilityValue(isRecording ? "キー入力待ち" : binding.accessibilityString)
-        button.toolTip = isRecording ? "希望のキーを押してください。Esc でキャンセル。" : "クリックして録音ショートカットを変更"
+        button.title = isRecording ? "Press shortcut" : binding.displayString
+        button.setAccessibilityLabel("Dictation shortcut")
+        button.setAccessibilityValue(isRecording ? "Recording" : binding.accessibilityString)
+        button.toolTip = isRecording ? "Press a shortcut. Escape cancels." : "Click to change this shortcut."
         if !isRecording { button.stopRecording() }
     }
 
