@@ -21,24 +21,14 @@ final class Pill {
     /// Room around the capsule for its shadow. Clicks here still count, which makes the small resting pill easier to hit.
     static let margin: CGFloat = 6
     private static let expandedSize = NSSize(width: 48, height: 15)
+    private static let bottomGap: CGFloat = 2
 
     var onPress: () -> Void = {}
     var onRelease: () -> Void = {}
 
     let model = PillModel()
     private lazy var panel: NSPanel = {
-        let panel = PillPanel(
-            contentRect: .zero,
-            styleMask: [.borderless, .nonactivatingPanel],
-            backing: .buffered,
-            defer: false
-        )
-        panel.isOpaque = false
-        panel.backgroundColor = .clear
-        panel.hasShadow = false
-        panel.level = .statusBar
-        panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .stationary]
-
+        let panel = Self.makePanel()
         let container = PillContainerView()
         container.onPress = { [weak self] in self?.onPress() }
         container.onRelease = { [weak self] in self?.onRelease() }
@@ -54,6 +44,28 @@ final class Pill {
         panel.contentView = container
         return panel
     }()
+    /// Says what went wrong, above the pill: the pill itself is too small for words. Clicks pass through it.
+    private lazy var notePanel: NSPanel = {
+        let panel = Self.makePanel()
+        panel.ignoresMouseEvents = true
+        return panel
+    }()
+    private var noteDismissal: Task<Void, Never>?
+
+    private static func makePanel() -> NSPanel {
+        let panel = PillPanel(
+            contentRect: .zero,
+            styleMask: [.borderless, .nonactivatingPanel],
+            backing: .buffered,
+            defer: false
+        )
+        panel.isOpaque = false
+        panel.backgroundColor = .clear
+        panel.hasShadow = false
+        panel.level = .statusBar
+        panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .stationary]
+        return panel
+    }
 
     init() {
         NotificationCenter.default.addObserver(
@@ -73,6 +85,31 @@ final class Pill {
         model.phase = phase
         layout(animated: panel.isVisible)
         panel.orderFrontRegardless()
+        say(note)
+    }
+
+    private func say(_ note: String?) {
+        noteDismissal?.cancel()
+        guard let note, let visible = (NSScreen.main ?? NSScreen.screens.first)?.visibleFrame else {
+            notePanel.orderOut(nil)
+            return
+        }
+        let host = NSHostingView(rootView: NoteView(text: note))
+        let size = host.fittingSize
+        host.sizingOptions = []
+        notePanel.contentView = host
+        // Measured from the hovered pill, so the note clears it at either size.
+        let y = visible.minY + Self.bottomGap + Self.margin + Self.expandedSize.height
+        notePanel.setFrame(NSRect(x: visible.midX - size.width / 2, y: y, width: size.width, height: size.height), display: true)
+        notePanel.orderFrontRegardless()
+        NSAccessibility.post(element: NSApp!, notification: .announcementRequested, userInfo: [
+            .announcement: note,
+            .priority: NSAccessibilityPriorityLevel.high.rawValue
+        ])
+        noteDismissal = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(3))
+            if !Task.isCancelled { self?.notePanel.orderOut(nil) }
+        }
     }
 
     func push(level: Float) {
@@ -84,7 +121,7 @@ final class Pill {
         let resting = model.phase == .idle && !model.isHovered
         let body = resting ? NSSize(width: 40, height: 12) : Self.expandedSize
         let size = NSSize(width: body.width + 2 * Self.margin, height: body.height + 2 * Self.margin)
-        let frame = NSRect(x: visible.midX - size.width / 2, y: visible.minY + 2, width: size.width, height: size.height)
+        let frame = NSRect(x: visible.midX - size.width / 2, y: visible.minY + Self.bottomGap, width: size.width, height: size.height)
         guard animated, !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion else {
             panel.setFrame(frame, display: true)
             return
@@ -141,7 +178,7 @@ private struct PillView: View {
             Capsule()
                 .fill(.clear)
                 .glassEffect(.regular, in: Capsule())
-                .overlay { Capsule().fill(color?.opacity(0.96) ?? .clear) }
+                .overlay { Capsule().fill(color.opacity(0.8)) }
                 .overlay {
                     if model.phase == .transcribing {
                         ProgressView().controlSize(.mini)
@@ -163,5 +200,20 @@ private struct PillView: View {
         }
         .padding(Pill.margin)
         .environment(\.controlActiveState, .active)
+    }
+}
+
+private struct NoteView: View {
+    let text: String
+
+    var body: some View {
+        Text(text)
+            .font(.system(size: 11, weight: .medium))
+            .padding(.horizontal, 10)
+            .padding(.vertical, 5)
+            .glassEffect(.regular, in: Capsule())
+            .padding(Pill.margin)
+            .fixedSize()
+            .environment(\.controlActiveState, .active)
     }
 }

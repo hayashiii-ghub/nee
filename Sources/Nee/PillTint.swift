@@ -3,30 +3,8 @@ import SwiftUI
 enum PillTint {
     static let storageKey = "pillTintRGB"
     static let customKey = "customPillTintRGB"
-    static let silver = -4
-    static let coral = -3
-    static let clear = -1
 
-    static func migratePreviousSwatch() {
-        let defaults = UserDefaults.standard
-        guard let value = defaults.object(forKey: storageKey) as? Int else { return }
-        let custom = defaults.object(forKey: customKey) as? Int
-        guard value != custom else { return }
-        switch value {
-        case 0xE799AA: defaults.set(PillSwatch.rosePink.value, forKey: storageKey)
-        case 0xF16A9D, 0xCF7F88: defaults.set(PillSwatch.rose.value, forKey: storageKey)
-        case 0xF478FE, 0xB980BB: defaults.set(PillSwatch.mauve.value, forKey: storageKey)
-        default:
-            if custom == nil, (0...0xFFFFFF).contains(value), !PillSwatch.allCases.contains(where: { $0.value == value }) {
-                defaults.set(value, forKey: customKey)
-            }
-        }
-    }
-
-    static func color(_ value: Int) -> Color? {
-        if value == clear { return nil }
-        if value == silver { return Color(.sRGB, red: 0.68, green: 0.70, blue: 0.73) }
-        if value == coral { return Color(.sRGB, red: 1, green: 0.36, blue: 0.42) }
+    static func color(_ value: Int) -> Color {
         guard (0...0xFFFFFF).contains(value) else { return .accentColor }
         return Color(.sRGB, red: Double(value >> 16) / 255,
                      green: Double((value >> 8) & 255) / 255, blue: Double(value & 255) / 255)
@@ -45,7 +23,7 @@ enum PillTint {
     }
 
     static func mouthColor(_ value: Int) -> Color {
-        color(value)?.mix(with: isDark(value) ? .white : .black, by: 0.48) ?? .black.opacity(0.76)
+        color(value).mix(with: isDark(value) ? .white : .black, by: 0.48)
     }
 }
 
@@ -82,7 +60,7 @@ struct PillTintControl: View {
                 swatchButton(value: custom, title: "作った色")
             }
             ColorPicker("好きな色を作る", selection: Binding(
-                get: { PillTint.color(custom >= 0 ? custom : tint) ?? .white },
+                get: { PillTint.color(custom >= 0 ? custom : tint) },
                 set: { color in
                     guard let value = PillTint.rgb(color) else { return }
                     custom = value
@@ -100,7 +78,7 @@ struct PillTintControl: View {
             tint = value
         } label: {
             Circle()
-                .fill(PillTint.color(value) ?? .clear)
+                .fill(PillTint.color(value))
                 .overlay {
                     Circle().strokeBorder(.black.opacity(0.16), lineWidth: 0.75)
                     if selected {

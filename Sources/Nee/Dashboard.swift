@@ -70,7 +70,7 @@ private struct DashboardView: View {
         VStack(spacing: 0) {
             HStack(alignment: .center, spacing: 6) {
                 Capsule()
-                    .fill(PillTint.color(PillSwatch.rose.value) ?? .primary)
+                    .fill(PillTint.color(PillSwatch.rose.value))
                     .frame(width: 36, height: 12)
                     .overlay {
                         Capsule()
