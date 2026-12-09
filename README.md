@@ -4,6 +4,7 @@
 文字起こしはMacの中で行います。
 
 macOS 26以降・Apple Silicon。
+[サイト](https://nee.shigoto.dev) · [ダウンロード](https://github.com/hayashiii-ghub/nee/releases/latest)
 
 ## アプリを受け取ったとき
 
