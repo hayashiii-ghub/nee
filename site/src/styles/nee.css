@@ -142,11 +142,9 @@
   padding-right: 4px;
   display: flex;
   align-items: center;
-  gap: 11px;
+  gap: 8px;
   color: var(--fg) !important;
-  font-size: 24px;
   font-weight: 500;
-  letter-spacing: -0.01em;
   white-space: nowrap;
 }
 
@@ -470,8 +468,9 @@
     min-height: 32px;
     padding-inline: 6px;
   }
-  .brand {
-    font-size: 21px;
+  .brand img {
+    width: 54px;
+    height: 36px;
   }
   .hero {
     padding: 48px 22px 0;

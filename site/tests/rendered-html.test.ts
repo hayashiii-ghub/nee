@@ -107,7 +107,7 @@ test("escapes translated text, HTML attributes, and generated asset URLs", () =>
     mutable.home = payload;
     mutable.heroSubtitle = [payload];
     const html = renderPage("en");
-    assert.ok(html.includes(`aria-label="${escapeHtml(payload)}"`));
+    assert.ok(html.includes(`alt="${escapeHtml(payload)}"`));
     assert.ok(html.includes(`<span>${escapeHtml(payload)}</span>`));
     assert.ok(!html.includes(payload));
   } finally {

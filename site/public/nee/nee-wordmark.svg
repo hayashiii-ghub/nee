@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="36" height="24" viewBox="0 0 36 24" shape-rendering="geometricPrecision">
+  <title>nee</title>
+  <g fill="none" stroke="#f2f3f1" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M 2.8 17 V 7 M 2.8 11.6 C 2.8 8.7 4.5 7 6.676 7 C 9 7 10.552 8.7 10.552 11.6 V 17"/>
+    <path d="M 2.8 12 H 10.552 C 10.552 9.05 9.056 7 6.676 7 C 4.296 7 2.8 9.05 2.8 12 C 2.8 14.95 4.296 17 6.676 17 C 7.764 17 8.716 16.5 9.396 15.5" transform="translate(11.3 0)"/>
+    <path d="M 2.8 12 H 10.552 C 10.552 9.05 9.056 7 6.676 7 C 4.296 7 2.8 9.05 2.8 12 C 2.8 14.95 4.296 17 6.676 17 C 7.764 17 8.716 16.5 9.396 15.5" transform="translate(22.6 0)"/>
+  </g>
+</svg>

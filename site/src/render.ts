@@ -123,7 +123,7 @@ export function renderPage(
     `<div class="page" lang="${escapeHtml(language)}" data-page>`,
     `<a class="skipLink" href="#content">${escapeHtml(copy.skip)}</a>`,
     `<nav class="navPill" aria-label="${escapeHtml(copy.primary)}">`,
-    `<a class="brand" href="#top" aria-label="${escapeHtml(copy.home)}">${renderMark(44, "")}<span>nee</span></a>`,
+    `<a class="brand" href="#top"><img src="/nee/nee-wordmark.svg" alt="${escapeHtml(copy.home)}" width="66" height="44" decoding="async"></a>`,
     `<a class="navHow" href="#how">${escapeHtml(copy.navHow)}</a>`,
     `<a href="${escapeHtml(repositoryUrl)}">GitHub</a>`,
     `<div class="languageSwitch" role="group" aria-label="${escapeHtml(copy.languageLabel)}">`,
@@ -151,7 +151,7 @@ export function renderPage(
     `<a class="guideLink" href="${escapeHtml(`${repositoryUrl}#readme`)}">${escapeHtml(copy.guideLabel)}</a>`,
     "</div></section>",
     "</main>",
-    `<footer class="footer"><div class="footerMeta">${renderMark(32, "nee")}<span class="dot"></span><span>${escapeHtml(copy.openSource)}</span></div>`,
+    `<footer class="footer"><div class="footerMeta">${renderMark(32, "")}<img src="/nee/nee-wordmark.svg" alt="nee" width="36" height="24" decoding="async"><span class="dot"></span><span>${escapeHtml(copy.openSource)}</span></div>`,
     `<div class="footerLinks"><a href="${escapeHtml(repositoryUrl)}">GitHub</a><a href="${escapeHtml(releasesUrl)}">${escapeHtml(copy.releases)}</a><a href="${escapeHtml(`${repositoryUrl}/issues`)}">${escapeHtml(copy.issues)}</a></div></footer>`,
     "</div>",
   ].join("");
