@@ -27,6 +27,8 @@ export function renderDocument(
   const title = escapeHtml(meta.title);
   const description = escapeHtml(meta.description);
   const imageAlt = escapeHtml(meta.imageAlt);
+  const image = escapeHtml(imageURL);
+  const favicon = escapeHtml(faviconURL);
   const styles = assets.styles
     .map((url) => `<link rel="stylesheet" href="${escapeHtml(url)}">`)
     .join("\n");
@@ -41,20 +43,20 @@ export function renderDocument(
 <title>${title}</title>
 <meta name="description" content="${description}">
 <link rel="canonical" href="${siteURL}/">
-<link rel="icon" href="${faviconURL}" type="image/svg+xml">
-<link rel="shortcut icon" href="${faviconURL}">
+<link rel="icon" href="${favicon}" type="image/svg+xml">
+<link rel="shortcut icon" href="${favicon}">
 <meta property="og:title" content="${title}">
 <meta property="og:description" content="${description}">
 <meta property="og:type" content="website">
 <meta property="og:url" content="${siteURL}/">
-<meta property="og:image" content="${imageURL}">
+<meta property="og:image" content="${image}">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="${imageAlt}">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="${title}">
 <meta name="twitter:description" content="${description}">
-<meta name="twitter:image" content="${imageURL}">
+<meta name="twitter:image" content="${image}">
 <meta name="twitter:image:alt" content="${imageAlt}">
 ${styles}
 </head>
