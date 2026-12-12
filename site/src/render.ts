@@ -83,7 +83,7 @@ export function renderDesktopPreview(
     `<div class="stage macDesktop" style="--pill: ${tint}">`,
     '<div class="desktopScreen">',
     '<img class="desktopBackdrop" src="/nee/mac-desktop-scene.jpg" width="1643" height="957" alt="" fetchpriority="high">',
-    '<span class="desktopMenuMark" aria-hidden="true"><svg viewBox="2 9 36 22"><path fill="currentColor" fill-rule="evenodd" d="M9.5 14.5h21a5.5 5.5 0 0 1 0 11h-21a5.5 5.5 0 0 1 0-11z M10.8 18.7h18.4a1.3 1.3 0 0 1 0 2.6H10.8a1.3 1.3 0 0 1 0-2.6z"/></svg></span>',
+    '<span class="desktopMenuMark" aria-hidden="true"><svg viewBox="0 0 32 32"><rect x="1.25" y="1.25" width="29.5" height="29.5" rx="6.5" fill="none" stroke="currentColor" stroke-width="2.5"/><path fill="currentColor" fill-rule="evenodd" d="M9.2 16.8h13.6a3.8 3.8 0 0 1 0 7.6H9.2a3.8 3.8 0 0 1 0-7.6z M11.6 19.7h8.8a0.9 0.9 0 0 1 0 1.8h-8.8a0.9 0.9 0 0 1 0-1.8z"/></svg></span>',
     `<div class="desktopWindow">${renderTextWindow(language, state.phase === "typed")}</div>`,
     `<div class="desktopPill">${renderPill(state.phase)}</div>`,
     "</div></div>",

@@ -5,13 +5,13 @@ import { siteCopy, type SiteLanguage } from "./copy.ts";
 import { escapeHtml, renderPage } from "./render.ts";
 
 const siteURL = "https://nee.shigoto.dev";
-// 画像を差し替えたときに SNS の古い表示を使わせないよう、中身のハッシュを URL に付ける。
-function ogImageURL(publicDirectory: string): string {
+// 画像を差し替えたときに SNS やブラウザが古い表示を使い続けないよう、中身のハッシュを URL に付ける。
+function versionedPath(publicDirectory: string, path: string): string {
   const hash = createHash("sha256")
-    .update(readFileSync(join(publicDirectory, "nee/nee-og.png")))
+    .update(readFileSync(join(publicDirectory, path)))
     .digest("hex")
     .slice(0, 12);
-  return `${siteURL}/nee/nee-og.png?v=${hash}`;
+  return `/${path}?v=${hash}`;
 }
 
 type Assets = { scripts: string[]; styles: string[] };
@@ -21,6 +21,7 @@ export function renderDocument(
   assets: Assets,
   language: SiteLanguage = "en",
   imageURL = `${siteURL}/nee/nee-og.png`,
+  faviconURL = "/nee/nee-favicon.svg",
 ): string {
   const meta = siteCopy[language].meta;
   const title = escapeHtml(meta.title);
@@ -40,8 +41,8 @@ export function renderDocument(
 <title>${title}</title>
 <meta name="description" content="${description}">
 <link rel="canonical" href="${siteURL}/">
-<link rel="icon" href="/nee/nee-favicon.svg" type="image/svg+xml">
-<link rel="shortcut icon" href="/nee/nee-favicon.svg">
+<link rel="icon" href="${faviconURL}" type="image/svg+xml">
+<link rel="shortcut icon" href="${faviconURL}">
 <meta property="og:title" content="${title}">
 <meta property="og:description" content="${description}">
 <meta property="og:type" content="website">
@@ -71,6 +72,7 @@ export function renderSiteDocument(publicDirectory: string): string {
     renderPage("en"),
     { scripts: ["/src/client.ts"], styles: [] },
     "en",
-    ogImageURL(publicDirectory),
+    `${siteURL}${versionedPath(publicDirectory, "nee/nee-og.png")}`,
+    versionedPath(publicDirectory, "nee/nee-favicon.svg"),
   );
 }
