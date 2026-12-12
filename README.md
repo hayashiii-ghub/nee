@@ -1,45 +1,70 @@
-# nee
+# nee.
 
-話した言葉を、いま使っているアプリにそのまま入力するmacOSの小さなアプリ。
-文字起こしはMacの中で行います。
+Macで話した言葉を、いま使っているアプリに入力します。録音と文字起こしはMacの中で行います。
 
-macOS 26以降・Apple Silicon。
-[サイト](https://nee.shigoto.dev) · [ダウンロード](https://github.com/hayashiii-ghub/nee/releases/latest)
+**macOS 26以降・Apple Silicon** · [サイトで試す](https://nee.shigoto.dev) · [最新版をダウンロード](https://github.com/hayashiii-ghub/nee/releases/latest/download/nee-macos.zip) · [更新履歴](https://github.com/hayashiii-ghub/nee/releases)
 
-## アプリを受け取ったとき
+## セットアップ
 
-[ダウンロード](https://github.com/hayashiii-ghub/nee/releases/latest)した `nee-macos.zip` を開き、`nee.app` を「アプリケーション」に移して起動します。
-Appleの公証は未対応です。初回起動がブロックされた場合は、信頼できる配布版か確かめて、macOSの**プライバシーとセキュリティ → このまま開く**を使います。
+### 1. アプリを入れる
 
-音声モデル（約2.3GB）はアプリに含まれません。Macを操作できるAIに次の文を渡してください。
+`nee-macos.zip` を開き、「nee.」（`nee.app`）を「アプリケーション」に移します。
+Appleの公証は受けていません。初回起動がブロックされたら、配布元を確認したうえで、システム設定の「プライバシーとセキュリティ」から「このまま開く」を選びます。
 
-> nee の音声モデルをセットアップして。`~/Library/Application Support/nee/models/` にモデルがなければ、[Cohere Transcribe 2 のモデル（約2.3GB）](https://huggingface.co/cstr/cohere-transcribe-2.0-GGUF/resolve/2965d8452a2b9f951439f66bc287ec469a4118af/cohere-transcribe-2-q8_0.gguf) をダウンロードして、取得完了後に `cohere-transcribe-2-q8_0.gguf` としてそのフォルダに置いて。nee を起動し直し、ローカルエンジンの `http://127.0.0.1:8793/health` が応答することを確認して。
+### 2. 音声モデルを入れる
 
-## ソースからのインストール
+[音声モデル（約2.3GB）](https://huggingface.co/cstr/cohere-transcribe-2.0-GGUF/resolve/2965d8452a2b9f951439f66bc287ec469a4118af/cohere-transcribe-2-q8_0.gguf)を別途ダウンロードします。
+Finderで **⌘⇧G** を押し、`~/Library/Application Support/` を開きます。その中に `nee/models/` を作り、`cohere-transcribe-2-q8_0.gguf` を置きます。モデルは1つだけ置いてください。
 
-1. `make engine` で文字起こしエンジンとモデル（約2.3GB）を取得します。
-2. `make install` で `/Applications/nee.app` を作って起動します。
+Macを操作できるAIに任せる場合は、次の文を渡してください。
 
-## 使い方
+> https://github.com/hayashiii-ghub/nee のREADMEを読んで、nee. の音声モデルをセットアップして。保存先は `~/Library/Application Support/nee/models/`。モデルがない場合だけダウンロードし、`script/fetch_engine.sh` の full 用SHA-256と一致することを確認してから配置して。nee. を起動し直し、`http://127.0.0.1:8793/health` が `status: ok` を返すことを確認して。
 
-初回はマイクを許可します。自動貼り付けは、設定パネルの「Pasting」にある「Open Settings」からアクセシビリティの「nee」をオンにします。
+### 3. 話してみる
 
-画面下の小さなピルを押すか、録音ショートカット（初期値は **Option + V**）で話します。
-押している間だけ録音し、離すと文字になります。短く押した場合は、もう一度押すまで録音が続きます。
+nee. を起動し、マイクを許可します。すでに起動していたら一度終了し、開き直します。
+入力先にカーソルを置き、**Option + V** か画面下のピルを押して話します。
 
-待機中のピルにポインタを乗せると、横に広がって口が少し開きます。録音中はその幅のまま、声に合わせて小さく開閉します。
-うまくいかなかったときは、ピルの上に理由が数秒出ます。
+- 長押しすると、離したときに文字起こしが始まります。
+- 短く押すと、もう一度押すまで録音します。
+- 録音中は声に合わせて口が動き、文字起こし中は3つの点が出ます。
 
-メニューバーのピルの印から「Settings」を選ぶと設定パネルが開き、次のことができます。
+「Copies to clipboard」と出たら、**⌘V** で貼り付けられます。自動で貼り付けるには「Open Settings…」からアクセシビリティの「nee.」をオンにします。
 
-- 録音と自動貼り付けの準備状態を確認する
-- ピルの色を選ぶ（色見本から選ぶか、右端のカラーピッカーで作る。作った色は見本に残ります）
-- 録音ショートカットを変える（キー表示をクリックして新しい組み合わせを押す。Esc でキャンセル）
-- 「Open at login」をオンにする
-- 「Updates…」で新しい版を確かめる
-- 「?」でこの使い方とモデルの準備手順を開く
+## 設定と更新
 
-文字起こしは[Cohere Transcribe 2](https://huggingface.co/CohereLabs/cohere-transcribe-2.0)（Apache 2.0）を[CrispASR](https://github.com/CrispStrobe/CrispASR)（MIT）で動かしています。
-開発の手順は[AGENTS.md](AGENTS.md)へ。
+メニューバーのピルから「Settings」を開きます。先頭の行を押すと、マイク、貼り付け、音声エンジンの状態がわかります。
+
+- 「Dictation shortcut」のキーを押してショートカットを変更します。Escでキャンセルし、「Reset」で初期値に戻せます。
+- 「Pill color」で色を選びます。右端で作った色も保存されます。
+- 「Open at login」でログイン時の起動を切り替えます。
+- 「Updates」でバージョンと自動更新の設定を確認します。「Check for Updates…」で手動でも確認できます。
+
+メニューの「Help」でこの手順を開き、「Quit nee.」で終了します。
+
+## ソースから実行する
+
+Xcodeを用意し、リポジトリのルートで実行します。
+
+```sh
+make engine
+make check
+make run
+```
+
+`make engine` は音声エンジンを取得し、モデルがない場合だけダウンロードします。`make run` は開発版を起動します。`make install` は既存の `/Applications/nee.app` を開発版に置き換えます。
+
+サイトの開発には共通のDockerイメージ `dev-environment` を使います。
+
+```sh
+docker compose run --rm dev bun install --frozen-lockfile
+docker compose run --rm dev bun run check
+docker compose run --rm dev bun run test
+docker compose run --rm --service-ports dev bun run dev
+```
+
+[プレビュー](http://localhost:8797)を確認したら、Control + Cで終了します。
+
+音声認識には[Cohere Transcribe 2](https://huggingface.co/CohereLabs/cohere-transcribe-2.0)と[CrispASR](https://github.com/CrispStrobe/CrispASR)を使っています。
 
 [MIT](LICENSE) · [第三者ライセンス](THIRD_PARTY_NOTICES.md)

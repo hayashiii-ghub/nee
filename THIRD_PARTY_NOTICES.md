@@ -34,7 +34,7 @@ CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 Source: <https://github.com/CrispStrobe/CrispASR>
 
-nee runs an unmodified CrispASR release as its speech engine. The notices for the libraries built
+nee. runs an unmodified CrispASR release as its speech engine. The notices for the libraries built
 into that release ship with the app, in `Contents/Resources/crispasr/THIRD_PARTY_NOTICES.txt`.
 
 MIT License
@@ -66,3 +66,11 @@ Source: <https://huggingface.co/CohereLabs/cohere-transcribe-2.0>
 
 The speech model is not part of the app or of this repository; it is downloaded separately. Cohere
 licenses it under the Apache License 2.0.
+
+## Typefaces
+
+The wordmark uses outlines from Fredoka. The website also serves the Latin subsets of Geist and Instrument Serif.
+
+- Fredoka © 2016 The Fredoka Project Authors · [SIL Open Font License 1.1](https://github.com/google/fonts/blob/main/ofl/fredoka/OFL.txt)
+- Geist © 2024 The Geist Project Authors · [SIL Open Font License 1.1](https://github.com/google/fonts/blob/main/ofl/geist/OFL.txt)
+- Instrument Serif © 2022 The Instrument Serif Project Authors · [SIL Open Font License 1.1](https://github.com/google/fonts/blob/main/ofl/instrumentserif/OFL.txt)
