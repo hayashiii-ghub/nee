@@ -64,7 +64,7 @@ function renderWorkflow(language: SiteLanguage): string {
     <article class="journey">
       <h2>${escapeHtml(flow.title)}</h2>
       <div class="journeyTrack">
-        <div class="journeyStop"><div class="keyScene"><kbd>⌥</kbd><kbd class="wideKey">Space</kbd></div><p class="stopLabel">${escapeHtml(flow.hold)}</p></div>
+        <div class="journeyStop"><div class="keyScene"><kbd>⌥</kbd><kbd>V</kbd></div><p class="stopLabel">${escapeHtml(flow.hold)}</p></div>
         ${arrow}<div class="journeyStop"><div class="speakScene">${renderPill("recording")}</div><p class="stopLabel">${escapeHtml(flow.speak)}</p></div>
         ${arrow}<div class="journeyStop"><div class="typedScene">${renderTextWindow(language, true)}</div><p class="stopLabel">${escapeHtml(flow.typed)}</p></div>
       </div>

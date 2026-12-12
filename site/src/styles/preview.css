@@ -309,15 +309,7 @@
   border-radius: 10px;
   background: #101113;
   color: #d4d3ce;
-  font:
-    15px "Nee Mono",
-    monospace;
-}
-.keyScene .wideKey {
-  min-width: 150px;
-}
-/* The Option sign is missing from the subset mono font; the system face draws it at key size. */
-.keyScene kbd:not(.wideKey) {
+  /* The Option sign is missing from the subset mono font; the system face draws it at key size. */
   font:
     22px -apple-system,
     BlinkMacSystemFont,
@@ -455,9 +447,6 @@
     min-width: 46px;
     height: 46px;
     padding-inline: 10px;
-  }
-  .keyScene .wideKey {
-    min-width: 96px;
   }
   .speakScene .pill {
     --pill-width: 104px;
