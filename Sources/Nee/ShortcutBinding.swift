@@ -44,12 +44,17 @@ struct ShortcutBinding: Codable, Equatable {
         return nil
     }
 
-    var displayString: String {
+    var modifierSymbols: String {
         var symbols = ""
         if modifiers & UInt32(controlKey) != 0 { symbols += "⌃" }
         if modifiers & UInt32(optionKey) != 0 { symbols += "⌥" }
         if modifiers & UInt32(shiftKey) != 0 { symbols += "⇧" }
         if modifiers & UInt32(cmdKey) != 0 { symbols += "⌘" }
+        return symbols
+    }
+
+    var displayString: String {
+        let symbols = modifierSymbols
         return symbols.isEmpty ? keyName : "\(symbols) \(keyName)"
     }
 
@@ -63,7 +68,7 @@ struct ShortcutBinding: Codable, Equatable {
         return names.joined(separator: " ")
     }
 
-    private var keyName: String {
+    var keyName: String {
         switch keyCode {
         case UInt32(kVK_Tab): return "Tab"
         case UInt32(kVK_Space): return "Space"

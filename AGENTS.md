@@ -1,28 +1,23 @@
-# nee
+# nee.
 
-User guidance belongs in `README.md`; repository procedures belong here. Keep both minimal; ask before adding other documentation. Retain `LICENSE` and `THIRD_PARTY_NOTICES.md`; both are copied into the app.
+Keep user instructions in `README.md` and repository rules here. Ask before adding other documentation. Keep `LICENSE` and `THIRD_PARTY_NOTICES.md` in the app. Do not edit generated `.build/`, `dist/`, `vendor/` or `site/.cloudflare/`.
 
-## Development
+## App
 
-- `Sources/Nee/Shared` (settings panel, footer, Sparkle user driver) is a copy of the files cc: and ato? mirror by hand in their own `Shared` folders. Keep every copy identical; `make check` compares against a cc: checkout when one sits beside this one. Build the dashboard from these parts instead of adding look-alikes. The interface is in English, as in those apps.
-- `Sources/Nee` is the app. `Dictation.swift` holds the hold/tap rules and is the part covered by `Tests/NeeTests`. Source builds require Xcode and macOS 26+.
-- The speech engine is CrispASR, run as a child process from `Contents/Helpers` and reached over `127.0.0.1:8793`. `make engine` downloads the pinned release into `vendor/` and a model into `~/Library/Application Support/nee/models`. The engine release and both models are pinned with checksums in `script/fetch_engine.sh`; change a version and its checksum together, and keep the model link in `README.md` on the same revision. The app loads the first `.gguf` in that folder, so keep one model there.
-- `make check` runs the tests and syntax-checks the scripts. `make run` builds and opens `dist/nee.app`; `make install` also replaces `/Applications/nee.app`. Both stop any running copy first.
-- Builds are signed with the self-signed certificate `nee Code Signing` from the login Keychain. It keeps the app's identity the same from build to build, so macOS keeps the Microphone and Accessibility grants across rebuilds and updates. Never export or log its private key. Without the certificate, `run` and `install` fall back to ad-hoc signing and the grants reset on every build; `package` refuses. A replacement certificate resets the grants once for everyone.
-- Preserve identity `work.hayashigoto.nee`. The pill must never become the key window or activate the app; the dictated text is pasted into whichever app has focus.
-- `Assets/nee.icon` follows the cc: icon: the same fills and layer treatment. The icon matches the default pill outline with a narrow central slot. The menu bar template (and the site's menu bar preview) draws the app icon in outline: a rounded frame with the pill low, where the icon has it.
-- Do not edit generated `.build/`, `dist/`, `vendor/`, or `site/.cloudflare/`.
+- Use Xcode on macOS 26+ and the Makefile. The UI is in English. Keep `Sources/Nee/Shared` identical to the hand-mirrored copies in cc: and ato?. Reuse the shared controls. Run `make check` for tests, script syntax and the comparison with a sibling cc: checkout.
+- Keep `work.hayashigoto.nee`, `nee.app`, the executable and the model path stable. Finder gets `nee.` from the localized display name. Keep the unlocalized display name aligned with the filename.
+- The pill must never activate the app or become key. Keep the hold/tap behavior in `Dictation.swift`, the menu bar states and the site demo in sync. Center the mouth at 65% of the app icon and favicon height. The app and site share `site/public/nee/nee-wordmark.svg`.
+- Pin the CrispASR version and archive checksum together in `script/engine_version.sh`. Pin model revisions and checksums in `script/fetch_engine.sh` and match the full model link in the README. Run `make engine` after changing versions. The first sorted `.gguf` in `~/Library/Application Support/nee/models` is loaded by the bundled helper on `127.0.0.1:8793`.
+- `make run` and `make install` stop running copies. Without the login Keychain certificate `nee Code Signing`, these builds fall back to ad-hoc signing and macOS grants can reset. Preserve the certificate and never log or export private keys.
 
 ## Site
 
-- `site/` is the static site, built the same way as the cc: site: Vite+ with a small plugin in `site/vite.config.ts` that renders `index.html` from `src/document.ts`. The words are in `src/copy.ts` (English and Japanese) and the markup in `src/render.ts`. Keep what it says about requirements, the shortcut, and the model size in step with `README.md`. The fonts and the desktop backdrop in `site/public/nee/` are the files the cc: site uses.
-- Run it in Docker from the repository root (`compose.yaml`, image `dev-environment`): `docker compose run --rm dev bun install --frozen-lockfile`, `bun run check`, `bun run test` (builds first), and `docker compose run --rm --service-ports dev bun run dev` for `http://localhost:8797`. Stop the dev server when done. Check browser changes at desktop and phone widths, in both languages, with the preview controls.
-- `site/media/nee-og.html` owns the 1200×630 social image: open it on the dev server, capture it at that size, and save it as `site/public/nee/nee-og.png`.
-- `bun run cf:check` builds and dry-runs the domainless `nee-site-preview`; `cf:check:production` does the same for `nee-site` with `nee.shigoto.dev`. Neither publishes.
-- `nee-site` serves `https://nee.shigoto.dev`. Workers Builds checks and publishes every push to `main` from `site/`: build `bun run check && bun run test && bun run cf:build:production`, deploy `node node_modules/cf/bin/cf deploy --prebuilt --mode production --worker nee-site`. Other branches do not publish. A manual deploy runs the same cf in Docker (`docker compose run --rm dev node node_modules/cf/bin/cf …`, login kept in the project's `home` volume) and needs the owner's approval. After a change reaches `main`, confirm the build and the live page before reporting it published.
+- Run site commands in Docker from the repo root as shown in the README. Keep Node and Bun aligned with the shared image. Vite+ renders the page through `site/src/document.ts`. Edit bilingual copy in `copy.ts` and markup in `render.ts`. Keep requirements, model size and shortcut consistent with the app.
+- Check both languages and preview controls at desktop and phone widths. Stop the server afterward. Capture `/media/nee-og.html` at 1200×630 for `site/public/nee/nee-og.png` when its design changes.
+- `bun run cf:check` and `bun run cf:check:production` are dry runs. Keep deployment configuration in `site/cloudflare.config.ts`. Production uses only `nee.shigoto.dev`.
+- Merge into `main` to publish. Workers Builds runs `bun run check && bun run test && bun run cf:build:production` in `site/`, then `node node_modules/cf/bin/cf deploy --prebuilt --mode production --worker nee-site`. Verify the build for the merged commit and the live site. A manual deploy needs the owner's approval and uses the same CLI in Docker.
 
 ## Release
 
-- `make package VERSION=vX.Y.Z` builds a release into `dist/nee-macos.zip` and signs `dist/appcast.xml` with the Sparkle key in the login Keychain (account `work.hayashigoto.nee`). Never export or log that key; replacing it needs the owner's approval, because installed copies only accept updates signed with it. Packaging does not install or launch anything.
-- The app reads `appcast.xml` from the latest GitHub release, so publish both files together under the tag `vX.Y.Z`. Publishing needs explicit approval.
-- Development builds carry version 0.0.0 and do not check for updates on their own.
+- `make package VERSION=vX.Y.Z` builds and checks the signed app without launching it. Use the existing Sparkle key in the login Keychain under `work.hayashigoto.nee`. Replacing it requires the owner's approval and breaks updates for existing installations.
+- Publishing requires explicit approval. Attach `dist/nee-macos.zip` and `dist/appcast.xml` together to the GitHub release tagged at the tested commit. Verify both latest download URLs, the signature and the feed version. Development builds default to 0.0.0 and do not enable automatic checks by default.

@@ -1,9 +1,12 @@
 import AppKit
 import AVFoundation
+import Combine
 
 @main
 @MainActor
 final class NeeApplication: NSObject, NSApplicationDelegate {
+    nonisolated static let displayName = Bundle.main.object(forInfoDictionaryKey: "CFBundleDisplayName") as? String ?? "nee."
+    static let helpURL = URL(string: "https://github.com/hayashiii-ghub/nee#readme")!
     private static let bundleIdentifier = "work.hayashigoto.nee"
     private static let shared = NeeApplication()
     private static var singleInstanceGuard: SingleInstanceGuard?
@@ -15,7 +18,7 @@ final class NeeApplication: NSObject, NSApplicationDelegate {
     private let pill = Pill()
     private let updates = AppUpdateController()
     private lazy var dashboard = PanelController(
-        title: "nee",
+        title: Self.displayName,
         size: NSSize(width: 400, height: 400),
         onClose: { [unowned self] in updates.clearResult() }
     ) { [unowned self] close in
@@ -26,6 +29,7 @@ final class NeeApplication: NSObject, NSApplicationDelegate {
         onUp: { [weak self] in self?.release() }
     )
     private var statusItem: NSStatusItem?
+    private var menuImageSubscription: AnyCancellable?
     private var pressedAt = Date.distantPast
     private var levelTimer: Timer?
 
@@ -42,11 +46,16 @@ final class NeeApplication: NSObject, NSApplicationDelegate {
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
-        item.button?.image = Self.menuBarImage()
+        menuImageSubscription = pill.model.$phase.removeDuplicates().sink { [weak item] phase in
+            item?.button?.image = phase.menuBarImage()
+        }
         let menu = NSMenu()
         let openItem = menu.addItem(withTitle: "Settings", action: #selector(openDashboard), keyEquivalent: ",")
         openItem.target = self
-        menu.addItem(withTitle: "Quit nee", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
+        let helpItem = menu.addItem(withTitle: "Help", action: #selector(openHelp), keyEquivalent: "")
+        helpItem.target = self
+        menu.addItem(.separator())
+        menu.addItem(withTitle: "Quit \(Self.displayName)", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
         item.menu = menu
         statusItem = item
 
@@ -79,19 +88,13 @@ final class NeeApplication: NSObject, NSApplicationDelegate {
         dashboard.show()
     }
 
+    @objc private func openHelp() {
+        NSWorkspace.shared.open(Self.helpURL)
+    }
+
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
         openDashboard()
         return true
-    }
-
-    private static func menuBarImage() -> NSImage? {
-        guard let url = Bundle.main.url(forResource: "MenuBarTemplate", withExtension: "svg"),
-              let image = NSImage(contentsOf: url) else {
-            return NSImage(systemSymbolName: "capsule", accessibilityDescription: "nee")
-        }
-        image.isTemplate = true
-        image.accessibilityDescription = "nee"
-        return image
     }
 
     // The shortcut and the pill share these, so a mouse press holds or taps the same way a key press does.
@@ -135,7 +138,7 @@ final class NeeApplication: NSObject, NSApplicationDelegate {
         levelTimer = Timer.scheduledTimer(withTimeInterval: 1.0 / 20, repeats: true) { [weak self] _ in
             MainActor.assumeIsolated {
                 guard let self else { return }
-                self.pill.push(level: self.recorder.level)
+                self.pill.model.push(level: self.recorder.level)
             }
         }
     }

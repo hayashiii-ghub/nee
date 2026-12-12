@@ -23,7 +23,17 @@ enum PillTint {
     }
 
     static func mouthColor(_ value: Int) -> Color {
-        color(value).mix(with: isDark(value) ? .white : .black, by: 0.48)
+        if value == PillSwatch.rose.value { return color(0x492029) }
+        return color(value).mix(with: isDark(value) ? .white : .black, by: 0.55)
+    }
+
+    static func surface(_ value: Int) -> LinearGradient {
+        let base = color(value)
+        let rose = value == PillSwatch.rose.value
+        let top = rose ? color(0xC77781) : base.mix(with: .white, by: 0.2)
+        let bottom = rose ? color(0x974453) : base.mix(with: .black, by: 0.12)
+        return LinearGradient(colors: [top.opacity(0.85), base.opacity(0.86), bottom.opacity(0.9)],
+                              startPoint: .top, endPoint: .bottom)
     }
 }
 
@@ -81,14 +91,14 @@ struct PillTintControl: View {
                 .fill(PillTint.color(value))
                 .overlay {
                     Circle().strokeBorder(.black.opacity(0.16), lineWidth: 0.75)
-                    if selected {
-                        Image(systemName: "checkmark")
-                            .font(.system(size: 11, weight: .bold))
-                            .foregroundStyle(PillTint.isDark(value) ? .white : .black.opacity(0.8))
-                    }
                 }
                 .frame(width: 20, height: 20)
                 .frame(width: 26, height: 28)
+                .overlay {
+                    if selected {
+                        Circle().strokeBorder(.primary.opacity(0.8), lineWidth: 1.5)
+                    }
+                }
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)

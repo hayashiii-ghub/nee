@@ -3,12 +3,8 @@
 set -euo pipefail
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-ENGINE_DIR="$ROOT_DIR/vendor/crispasr"
+source "$ROOT_DIR/script/engine_version.sh"
 MODELS_DIR="$HOME/Library/Application Support/nee/models"
-
-# Pinned so a changed upstream file cannot slip into the app unnoticed. Update a version and its checksum together.
-CRISPASR_VERSION="v0.8.57"
-CRISPASR_SHA256="b66466005a270ed7b1a2cb43c98e8815d6de74fbe0e9f4b735dc7a102494e02a"
 
 # NEE_MODEL=nano fetches the 0.5 GB model for Macs with less memory.
 case "${NEE_MODEL:-full}" in
@@ -25,14 +21,18 @@ case "${NEE_MODEL:-full}" in
   *) echo "NEE_MODEL must be full or nano" >&2; exit 2 ;;
 esac
 
-if [[ ! -x "$ENGINE_DIR/crispasr" ]]; then
-  work_dir="$(mktemp -d)"
+if [[ ! -d "$ENGINE_DIR" ]]; then
+  mkdir -p "$ROOT_DIR/vendor"
+  work_dir="$(mktemp -d "$ROOT_DIR/vendor/.engine.XXXXXX")"
   trap 'rm -rf "$work_dir"' EXIT
   curl -fL -o "$work_dir/crispasr.tar.gz" \
     "https://github.com/CrispStrobe/CrispASR/releases/download/$CRISPASR_VERSION/crispasr-macos-arm64.tar.gz"
   echo "$CRISPASR_SHA256  $work_dir/crispasr.tar.gz" | shasum -a 256 -c -
-  mkdir -p "$ENGINE_DIR"
-  tar -xzf "$work_dir/crispasr.tar.gz" -C "$ENGINE_DIR" --strip-components 1
+  mkdir "$work_dir/engine"
+  tar -xzf "$work_dir/crispasr.tar.gz" -C "$work_dir/engine" --strip-components 1
+  test -x "$work_dir/engine/crispasr"
+  test -f "$work_dir/engine/libc2pa_c.dylib"
+  mv "$work_dir/engine" "$ENGINE_DIR"
 fi
 
 mkdir -p "$MODELS_DIR"

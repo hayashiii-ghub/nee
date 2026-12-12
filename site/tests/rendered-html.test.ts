@@ -1,17 +1,11 @@
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "vite-plus/test";
 import { siteCopy } from "../src/copy.ts";
 import { renderDocument } from "../src/document.ts";
-import {
-  escapeHtml,
-  pillTints,
-  renderInteractivePreview,
-  renderPage,
-  type PreviewPhase,
-} from "../src/render.ts";
+import { escapeHtml, renderPage } from "../src/render.ts";
 
 const distRoot = join(import.meta.dirname, "../.cloudflare/output/v1/workers/default/assets");
 
@@ -24,8 +18,9 @@ test("builds the nee site at the root with its social image and download link", 
   const ogURL = `https://nee.shigoto.dev/nee/nee-og.png?v=${ogHash}`;
 
   assert.ok(html.startsWith('<!DOCTYPE html>\n<html lang="en">'));
-  assert.match(html, /<title>nee<\/title>/);
-  assert.match(html, /Give your Mac a mouth/);
+  assert.ok(html.includes("<title>nee.</title>"));
+  assert.match(html, /Give your Mac a\s+mouth/);
+  assert.match(html, /class="voiceDemo" data-state="rest"/);
   assert.match(html, /property="og:url" content="https:\/\/nee\.shigoto\.dev\/"/);
   assert.ok(html.includes(`property="og:image" content="${ogURL}"`));
   assert.ok(html.includes(`name="twitter:image" content="${ogURL}"`));
@@ -49,19 +44,22 @@ test("builds the nee site at the root with its social image and download link", 
   );
   assert.equal(scripts.length, 1);
   assert.ok(styles.length > 0);
-  // Every local file the page or its styles point at was built.
+  const referenced = new Set<string>();
   for (const match of html.matchAll(/(?:src|href|content)="([^"]+)"/g)) {
     const value = match[1]!;
     if (!value.startsWith("/") && !value.startsWith("https://nee.shigoto.dev/")) continue;
     const pathname = new URL(value, "https://nee.shigoto.dev").pathname;
-    if (pathname !== "/")
-      assert.ok(existsSync(join(distRoot, pathname.slice(1))), `Missing built asset: ${pathname}`);
+    if (pathname !== "/") referenced.add(pathname);
   }
   for (const style of styles) {
     const css = readFileSync(join(distRoot, style.slice(1)), "utf8");
     for (const match of css.matchAll(/url\(["']?(\/nee\/[^"')]+)["']?\)/g))
-      assert.ok(existsSync(join(distRoot, match[1]!.slice(1))), `Missing font/image: ${match[1]}`);
+      referenced.add(match[1]!);
   }
+  for (const path of referenced)
+    assert.ok(existsSync(join(distRoot, path)), `Missing built asset: ${path}`);
+  for (const file of readdirSync(join(distRoot, "nee")))
+    assert.ok(referenced.has(`/nee/${file}`), `Unused font/image: ${file}`);
 });
 
 for (const language of ["en", "ja"] as const) {
@@ -72,12 +70,14 @@ for (const language of ["en", "ja"] as const) {
     assert.equal((html.match(/<h1\b/g) ?? []).length, 1);
     assert.equal((html.match(/<main\b/g) ?? []).length, 1);
     for (const text of [
-      ...copy.heroTitle.flat(),
-      ...copy.heroSubtitle,
-      ...copy.flow.facts,
-      copy.flow.tapNote,
+      copy.heroTitle,
+      copy.heroMeta,
+      copy.installTitle,
+      copy.modelTitle,
       copy.installNote,
-      copy.preview.demoNote,
+      copy.modelNote,
+      copy.copySetupPrompt,
+      copy.guideLabel,
     ])
       assert.ok(html.includes(escapeHtml(text)), text);
     assert.match(
@@ -86,47 +86,112 @@ for (const language of ["en", "ja"] as const) {
     );
     const document = renderDocument(html, { styles: [], scripts: [] }, language);
     assert.ok(document.startsWith(`<!DOCTYPE html>\n<html lang="${language}">`));
+    assert.ok(document.includes("<title>nee.</title>"));
+    assert.ok(document.includes('property="og:title" content="nee."'));
+    assert.ok(document.includes('name="twitter:title" content="nee."'));
+    assert.ok(copy.installTitle.includes("nee."));
+    assert.ok(copy.agentSetupPrompt.includes("nee."));
     assert.ok(
       document.includes(`<meta name="description" content="${escapeHtml(copy.meta.description)}">`),
     );
   });
 
-  for (const phase of ["waiting", "recording", "typed"] as const satisfies PreviewPhase[]) {
-    test(`renders the ${language} preview while ${phase}`, () => {
-      const html = renderInteractivePreview(language, { phase, tint: 4 });
-      const copy = siteCopy[language].preview;
-      assert.ok(html.includes(`style="--pill: ${pillTints[4]}"`));
-      assert.equal(html.includes(escapeHtml(copy.sampleText)), phase === "typed");
-      assert.equal(html.includes('class="pill" data-phase="recording"'), phase === "recording");
-      assert.ok(
-        html.includes(`aria-pressed="true" data-action="preview-phase" data-phase="${phase}"`),
-      );
-      assert.ok(html.includes('aria-pressed="true" data-action="preview-tint" data-tint="4"'));
-      assert.equal((html.match(/aria-pressed="true"/g) ?? []).length, 2);
-    });
-  }
+  test(`offers the pill and Option + V in the ${language} hero`, () => {
+    const html = renderPage(language);
+    const { demo } = siteCopy[language];
+    const hero = html.slice(html.indexOf('<section class="hero"'), html.indexOf("</section>"));
+    assert.equal((hero.match(/class="voiceDemo"/g) ?? []).length, 1);
+    assert.ok(hero.includes(`data-action="demo" aria-label="${escapeHtml(demo.pill)}"`));
+    assert.ok(hero.includes('data-action="shortcut" aria-keyshortcuts="Alt+V"'));
+    assert.ok(hero.includes(escapeHtml(demo.shortcut)));
+    assert.ok(hero.includes(escapeHtml(demo.hint)));
+    assert.match(hero, /<kbd>.*⌥.*option<\/kbd><kbd>V<\/kbd>/);
+    assert.ok(!hero.includes(escapeHtml(demo.sample)));
+    assert.doesNotMatch(hero, /heroSubtitle|demo-privacy|demoPrivacy/);
+    assert.ok(hero.includes('<p class="demoText" role="status"></p>'));
+  });
+
+  test(`limits the ${language} setup to the app and the model`, () => {
+    const html = renderPage(language);
+    const setup = html.slice(html.indexOf('<section id="install"'), html.indexOf("</main>"));
+    const copy = siteCopy[language];
+    assert.deepEqual(
+      Array.from(setup.matchAll(/<h2>(.*?)<\/h2>/g), (match) => match[1]),
+      [copy.installTitle, copy.modelTitle],
+    );
+    assert.equal((setup.match(/<li>/g) ?? []).length, 2);
+    assert.doesNotMatch(setup, /Option \+ V|id="how"|local-title/);
+    assert.ok(html.includes('href="#install"') && html.includes('id="install"'));
+    assert.ok(html.includes("macOS 26+ · Apple Silicon"));
+    assert.match(html, /Cohere Transcribe 2.*2\.3\s?GB/);
+    assert.ok(html.includes('data-action="copy-setup"'));
+    assert.ok(
+      html.includes(
+        'href="https://github.com/hayashiii-ghub/nee/releases/latest/download/nee-macos.zip"',
+      ),
+    );
+  });
+
+  test(`links to the ${language} setup guide only in the footer`, () => {
+    const html = renderPage(language);
+    const footer = html.slice(html.indexOf("<footer"));
+    const repo = "https://github.com/hayashiii-ghub/nee";
+    assert.deepEqual(
+      Array.from(footer.matchAll(/<a href="([^"]+)">([^<]+)<\/a>/g), (match) => match.slice(1)),
+      [
+        [repo, "GitHub"],
+        [`${repo}#readme`, escapeHtml(siteCopy[language].guideLabel)],
+      ],
+    );
+    assert.equal((html.match(/#readme"/g) ?? []).length, 1);
+  });
+
+  test(`renders one selected pill color in the ${language} demo`, () => {
+    const { colors, colorLabel } = siteCopy[language].demo;
+    const html = renderPage(language);
+    assert.ok(html.includes(`role="radiogroup" aria-label="${colorLabel}"`));
+    const radios = [...html.matchAll(/<input type="radio" name="tint" value="(\w+)"[^>]*>/g)];
+    assert.deepEqual(
+      radios.map(([, value]) => value),
+      ["blush", "rosePink", "rose", "mauve", "violet"],
+    );
+    assert.deepEqual(
+      radios.filter(([tag]) => tag.includes(" checked")).map(([, value]) => value),
+      ["rose"],
+    );
+    for (const [key, name] of Object.entries(colors)) {
+      const selected = renderPage(language, key);
+      assert.equal(selected.match(/ checked>/g)?.length, 1);
+      assert.ok(selected.includes(`value="${key}" aria-label="${name}" title="${name}" checked>`));
+    }
+  });
 }
 
 test("escapes translated text, HTML attributes, and generated asset URLs", () => {
   assert.equal(escapeHtml("&<>\"'"), "&amp;&lt;&gt;&quot;&#x27;");
   const payload = '<img src=x onerror="alert(1)"> & "quoted"';
-  const mutable = siteCopy.en as unknown as { home: string; heroSubtitle: string[] };
-  const previous = { home: mutable.home, heroSubtitle: mutable.heroSubtitle };
+  const mutable = siteCopy.en as unknown as { home: string; heroTitle: string };
+  const previous = { home: mutable.home, heroTitle: mutable.heroTitle };
   try {
     mutable.home = payload;
-    mutable.heroSubtitle = [payload];
+    mutable.heroTitle = payload;
     const html = renderPage("en");
     assert.ok(html.includes(`alt="${escapeHtml(payload)}"`));
-    assert.ok(html.includes(`<span>${escapeHtml(payload)}</span>`));
+    assert.ok(html.includes(`<h1 id="nee-title">${escapeHtml(payload)}</h1>`));
     assert.ok(!html.includes(payload));
   } finally {
     mutable.home = previous.home;
-    mutable.heroSubtitle = previous.heroSubtitle;
+    mutable.heroTitle = previous.heroTitle;
   }
-  const document = renderDocument("<main></main>", {
-    scripts: ['/assets/a"><img>.js'],
-    styles: ['/assets/a" onload="x.css'],
-  });
+  const document = renderDocument(
+    "<main></main>",
+    { scripts: ['/assets/a"><img>.js'], styles: ['/assets/a" onload="x.css'] },
+    "en",
+    '/nee/a"><img>.png',
+    '/nee/a" onload="x.svg',
+  );
   assert.ok(document.includes('src="/assets/a&quot;&gt;&lt;img&gt;.js"'));
   assert.ok(document.includes('href="/assets/a&quot; onload=&quot;x.css"'));
+  assert.ok(document.includes('content="/nee/a&quot;&gt;&lt;img&gt;.png"'));
+  assert.ok(document.includes('href="/nee/a&quot; onload=&quot;x.svg"'));
 });

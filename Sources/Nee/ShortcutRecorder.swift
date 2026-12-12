@@ -2,25 +2,64 @@ import AppKit
 import Carbon.HIToolbox
 import SwiftUI
 
-struct ShortcutRecorder: NSViewRepresentable {
-    let binding: ShortcutBinding
-    let isRecording: Bool
-    let onBegin: () -> Void
-    let onCancel: () -> Void
-    let onRecord: (ShortcutBinding) -> Void
+struct ShortcutRecorder: View {
+    @ObservedObject var shortcut: DictationShortcut
 
-    func makeNSView(context: NSViewRepresentableContext<ShortcutRecorder>) -> ShortcutRecorderButton {
+    var body: some View {
+        ZStack(alignment: .trailing) {
+            if shortcut.isEditing {
+                Text("Press shortcut…")
+                    .foregroundStyle(Color.accentColor)
+                    .frame(height: 26)
+            } else {
+                ViewThatFits(in: .horizontal) {
+                    HStack(spacing: 4) {
+                        ForEach(Array(shortcut.binding.modifierSymbols), id: \.self) { symbol in
+                            keycap(String(symbol))
+                        }
+                        keycap(shortcut.binding.keyName)
+                    }
+                    .fixedSize()
+                    keycap(shortcut.binding.displayString)
+                }
+            }
+        }
+        .accessibilityHidden(true)
+        // Keep one AppKit responder even when the keys no longer fit or the prompt replaces them.
+        .overlay { ShortcutButton(shortcut: shortcut) }
+    }
+
+    private func keycap(_ text: String) -> some View {
+        Text(text)
+            .font(.system(size: 13, weight: .medium))
+            .lineLimit(1)
+            .minimumScaleFactor(0.8)
+            .padding(.horizontal, 6)
+            .frame(minWidth: 27, minHeight: 25)
+            .background(.primary.opacity(0.06), in: .rect(cornerRadius: 6))
+            .overlay { RoundedRectangle(cornerRadius: 6).strokeBorder(.primary.opacity(0.12)) }
+    }
+}
+
+private struct ShortcutButton: NSViewRepresentable {
+    @ObservedObject var shortcut: DictationShortcut
+
+    func makeNSView(context: Context) -> ShortcutRecorderButton {
         ShortcutRecorderButton()
     }
 
-    func updateNSView(_ button: ShortcutRecorderButton, context: NSViewRepresentableContext<ShortcutRecorder>) {
+    func sizeThatFits(_ proposal: ProposedViewSize, nsView: ShortcutRecorderButton, context: Context) -> CGSize? {
+        proposal.replacingUnspecifiedDimensions()
+    }
+
+    func updateNSView(_ button: ShortcutRecorderButton, context: Context) {
+        let isRecording = shortcut.isEditing
         button.isEnabled = context.environment.isEnabled
-        button.onBegin = onBegin
-        button.onCancel = onCancel
-        button.onRecord = onRecord
-        button.title = isRecording ? "Press shortcut" : binding.displayString
+        button.onBegin = shortcut.beginEditing
+        button.onCancel = shortcut.cancelEditing
+        button.onRecord = shortcut.apply
         button.setAccessibilityLabel("Dictation shortcut")
-        button.setAccessibilityValue(isRecording ? "Recording" : binding.accessibilityString)
+        button.setAccessibilityValue(isRecording ? "Recording" : shortcut.binding.accessibilityString)
         button.toolTip = isRecording ? "Press a shortcut. Escape cancels." : "Click to change this shortcut."
         if !isRecording { button.stopRecording() }
     }
@@ -40,9 +79,9 @@ final class ShortcutRecorderButton: NSButton {
 
     init() {
         super.init(frame: .zero)
-        bezelStyle = .rounded
+        isBordered = false
+        title = ""
         setButtonType(.momentaryPushIn)
-        font = .monospacedSystemFont(ofSize: 12, weight: .regular)
         target = self
         action = #selector(pressed)
     }

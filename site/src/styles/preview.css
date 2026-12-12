@@ -1,562 +1,367 @@
-/* The pill, at the app's proportions: 40×12 at rest with a 1.5pt slot, 48×15 while recording. */
-.pill {
-  --pill-width: 64px;
+.voiceDemo {
+  --lip: min(31vw, 435px);
+  --center: calc(50% - 48px);
+  --lip-bottom: calc(var(--center) + var(--lip) * 0.15);
+  --prompt-offset: 80px;
   position: relative;
-  display: block;
-  flex: 0 0 auto;
-  width: var(--pill-width);
-  aspect-ratio: 40 / 12;
-  border-radius: 999px;
-  background: color-mix(in srgb, var(--pill, #a95660) 80%, transparent);
-  -webkit-backdrop-filter: blur(10px) saturate(1.4);
-  backdrop-filter: blur(10px) saturate(1.4);
-  box-shadow:
-    inset 0 1px 0 #ffffff40,
-    inset 0 0 0 0.5px #ffffff26,
-    0 3px 10px #0006;
-  transition: width 220ms ease;
+  isolation: isolate;
+  grid-column: 2;
+  grid-row: 1/3;
+  margin: 0;
+  min-width: 0;
+  display: grid;
+  justify-items: center;
+  align-items: center;
+  min-height: clamp(350px, 31vw, 490px);
+  color: #f2f0eb;
 }
-.pill[data-phase="recording"] {
-  width: calc(var(--pill-width) * 1.2);
-  aspect-ratio: 48 / 15;
-}
-.pillSlot {
+.voiceDemo::before {
+  content: "";
   position: absolute;
-  inset: 43.75% 17.2%;
-  border-radius: 999px;
-  background: color-mix(in srgb, var(--pill, #a95660), black 48%);
+  inset: -30% -32%;
+  z-index: -1;
+  pointer-events: none;
+  background: radial-gradient(closest-side, #74323e38 0%, #73304416 49%, #70314200 92%);
 }
-.pill[data-phase="recording"] .pillSlot {
-  inset-block: 36%;
-  animation: pillTalk 1.6s ease-in-out infinite;
+.speakButton,
+.demoPrompt {
+  position: absolute;
+  border: 0;
+  padding: 0;
+  background: none;
+  cursor: pointer;
+  color: inherit;
+  font: inherit;
+  touch-action: manipulation;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
 }
-@keyframes pillTalk {
-  0%,
-  100% {
-    inset-block: 41.7%;
-  }
-  18% {
-    inset-block: 33%;
-  }
-  34% {
-    inset-block: 39%;
-  }
-  52% {
-    inset-block: 31.7%;
-  }
-  70% {
-    inset-block: 38%;
-  }
-  86% {
-    inset-block: 34.5%;
+.speakButton {
+  top: calc(var(--center) - var(--lip) * 0.15);
+  display: grid;
+  grid-template: 100% / 100%;
+  place-items: center;
+  width: var(--lip);
+  height: calc(var(--lip) * 0.3);
+}
+.page .speakButton:focus-visible {
+  outline: none;
+}
+.speakButton:focus-visible .lips {
+  outline: 2px solid #faefef;
+  outline-offset: 9px;
+}
+
+.swatches {
+  display: flex;
+  position: absolute;
+  top: calc(var(--lip-bottom) + var(--prompt-offset) / 2 - 18px);
+}
+.swatches input {
+  appearance: none;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  border: 0;
+  margin: 0;
+  cursor: pointer;
+  background: radial-gradient(circle, var(--tint) 8px, transparent 8.75px);
+}
+.swatches input:checked {
+  outline: 1.5px solid #f2f0eb;
+  outline-offset: -6px;
+}
+.swatches input:focus-visible {
+  box-shadow: inset 0 0 0 2px #f2f0eb;
+}
+@media (hover: hover) {
+  .swatches input:hover {
+    background-color: #ffffff10;
   }
 }
 
-.textWindow {
-  overflow: hidden;
-  border: 1px solid #ffffff1a;
-  border-radius: 14px;
-  background: linear-gradient(145deg, #ffffff12, transparent 48%), rgb(28 32 39 / 72%);
-  -webkit-backdrop-filter: blur(22px) saturate(1.35);
-  backdrop-filter: blur(22px) saturate(1.35);
-  color: #f1f1ef;
-  text-align: left;
-  box-shadow:
-    0 20px 44px rgba(0, 0, 0, 0.3),
-    inset 0 1px 0 #ffffff46,
-    inset 0 0 0 1px #ffffff0b;
+/* Keep the palette in the same order as PillSwatch in PillTint.swift. */
+.swatches [value="blush"],
+.voiceDemo:has([value="blush"]:checked) {
+  --tint: #ffb3cc;
 }
-.miniWindowBar {
+.swatches [value="rosePink"],
+.voiceDemo:has([value="rosePink"]:checked) {
+  --tint: #d48596;
+}
+.swatches [value="rose"] {
+  --tint: #a95660;
+}
+.swatches [value="mauve"],
+.voiceDemo:has([value="mauve"]:checked) {
+  --tint: #a66ca7;
+}
+.swatches [value="violet"],
+.voiceDemo:has([value="violet"]:checked) {
+  --tint: #a281ee;
+}
+.voiceDemo:has(:checked:not([value="rose"])) {
+  --surface: linear-gradient(
+    169deg,
+    color-mix(in srgb, var(--tint), white 30%),
+    color-mix(in srgb, var(--tint), white 12%) 25%,
+    var(--tint) 54%,
+    color-mix(in srgb, var(--tint), black 12%) 83%,
+    color-mix(in srgb, var(--tint), white 5%)
+  );
+  --inside: linear-gradient(
+    color-mix(in srgb, var(--tint), black 78%),
+    color-mix(in srgb, var(--tint), black 64%) 52%,
+    color-mix(in srgb, var(--tint), black 54%)
+  );
+  --glow: color-mix(in srgb, var(--tint) 32%, transparent);
+}
+.lips {
+  width: var(--lip);
+  aspect-ratio: 40/12;
+  border-radius: 999px;
+  position: relative;
+  display: grid;
+  place-items: center;
+  transition:
+    transform 0.24s ease,
+    aspect-ratio 0.24s;
+  background:
+    radial-gradient(ellipse at 52% 145%, #ff95a1a8 0%, #ea61761f 34%, transparent 56%),
+    radial-gradient(ellipse at 85% 22%, #ffc8ba36, transparent 37%),
+    var(
+      --surface,
+      linear-gradient(169deg, #da858b 0%, #bf6a73 25%, #ae525f 54%, #9b4250 83%, #b95f6b)
+    );
+  box-shadow:
+    inset 0 1px 1px #ffdfdb,
+    inset 0 3px 6px #ffaba685,
+    inset 0 12px 20px #ffc3b83b,
+    inset 0 -8px 16px #41091240,
+    inset 0 -1px 1px #f28f91cc,
+    inset 1px 0 3px #ffbbae94,
+    0 3px 8px #2a000859,
+    0 25px 44px #02010285;
+}
+.lips::before {
+  content: "";
+  position: absolute;
+  inset: 3% 7% 56%;
+  background: radial-gradient(ellipse at 41% 0%, #ffeae37d, transparent 62%);
+  border-radius: 50%;
+  filter: blur(4px);
+}
+.lips::after {
+  content: "";
+  position: absolute;
+  inset: 106% 11% -23%;
+  z-index: -1;
+  background: var(--glow, #cc516d50);
+  border-radius: 100%;
+  filter: blur(26px);
+}
+.gap {
+  width: 66%;
+  height: 22.083%;
+  border-radius: 999px;
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12%;
+  background: var(--inside, linear-gradient(#2c0e15, #421821 52%, #50232c));
+  transition:
+    width 0.22s,
+    height 0.22s;
+  box-shadow:
+    0 1px 1px #ffcbbe99,
+    0 -1px 3px #55232b77,
+    inset 0 4px 7px #220b14b8;
+}
+.gap i {
+  width: 10%;
+  aspect-ratio: 1;
+  background: #ffe6e5;
+  border-radius: 50%;
+  opacity: 0;
+}
+.voiceDemo[data-state="speaking"] .lips,
+.voiceDemo[data-state="transcribing"] .lips {
+  transform: scale(1.09);
+  aspect-ratio: 48/15;
+}
+.voiceDemo[data-state="speaking"] .gap {
+  width: 44%;
+  height: 44%;
+  animation: speech 1.14s ease-in-out infinite;
+}
+.voiceDemo[data-state="transcribing"] .gap {
+  width: 49%;
+  height: 50%;
+}
+.voiceDemo[data-state="transcribing"] .gap i {
+  animation: transcribe 0.89s ease-in-out infinite;
+}
+.voiceDemo[data-state="transcribing"] .gap i:nth-child(2) {
+  animation-delay: -0.73s;
+}
+.voiceDemo[data-state="transcribing"] .gap i:nth-child(3) {
+  animation-delay: -0.57s;
+}
+@keyframes speech {
+  0%,
+  100% {
+    width: 55%;
+    height: 22%;
+  }
+  17% {
+    width: 39%;
+    height: 51%;
+  }
+  32% {
+    width: 51%;
+    height: 28%;
+  }
+  52% {
+    width: 34%;
+    height: 59%;
+  }
+  69% {
+    width: 51%;
+    height: 26%;
+  }
+  86% {
+    width: 42%;
+    height: 46%;
+  }
+}
+.demoPrompt {
+  top: calc(var(--lip-bottom) + var(--prompt-offset) - 22px);
+  min-height: 44px;
+  border-radius: 8px;
   display: flex;
   align-items: center;
   gap: 5px;
-  height: 33px;
-  padding: 0 12px;
-  border-bottom: 1px solid #ffffff0d;
-  color: #a3a29e;
-  font:
-    10px "Nee Sans",
-    sans-serif;
+  font-size: var(--note-size);
+  color: #e5dcda;
 }
-.miniWindowBar i {
-  width: 5px;
-  height: 5px;
-  flex: 0 0 auto;
-  border-radius: 50%;
-  background: #6b6c70;
-}
-.miniWindowBar > span {
-  margin-left: 6px;
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-}
-.typedText {
-  min-height: 5.4em;
-  margin: 0;
-  padding: 18px 20px 24px;
-  font-family: -apple-system, BlinkMacSystemFont, "Hiragino Kaku Gothic ProN", sans-serif;
-  font-size: clamp(13px, 1.45vw, 19px);
-  line-height: 1.7;
-  overflow-wrap: anywhere;
-}
-.caret {
-  display: inline-block;
-  width: 2px;
-  height: 1.15em;
-  margin-left: 2px;
-  vertical-align: -0.22em;
-  background: #f1f1efcc;
-  animation: caretBlink 1.1s steps(1) infinite;
-}
-@keyframes caretBlink {
-  50% {
-    opacity: 0;
-  }
-}
-
-.preview {
-  width: 100%;
-  color: #f2f0eb;
-}
-.preview * {
-  box-sizing: border-box;
-}
-.macDesktop {
-  padding: 8px;
-  border: 1px solid #50555a;
-  border-radius: 22px;
-  background: #0a0c0f;
-  box-shadow:
-    inset 0 1px 2px #a2a5a651,
-    0 24px 70px #0005;
-}
-.desktopScreen {
-  position: relative;
-  width: 100%;
-  aspect-ratio: 1643 / 957;
-  overflow: hidden;
-  border-radius: 14px;
-}
-.desktopBackdrop {
-  position: absolute;
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  object-position: 62% top;
-}
-.desktopMenuMark {
-  position: absolute;
-  top: 0;
-  right: 25%;
-  height: 3.25%;
-  display: grid;
-  place-items: center;
-  padding-inline: 7px;
-  border-radius: 0 0 5px 5px;
-  background: #ffffff14;
-  color: #f2f3f1;
-}
-.desktopMenuMark svg {
-  width: 13px;
-  height: 13px;
-}
-.desktopWindow {
-  position: absolute;
-  top: 25%;
-  left: 31%;
-  width: 42%;
-}
-.desktopPill {
-  position: absolute;
-  bottom: 2.4%;
-  left: 50%;
-  transform: translateX(-50%);
-}
-.desktopPill .pill {
-  --pill-width: clamp(46px, 5.2vw, 74px);
-}
-
-.previewControls {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  flex-wrap: wrap;
-  gap: 12px;
-  margin-top: 30px;
-}
-.segmented,
-.swatches {
-  display: flex;
-  align-items: center;
-  border: 1px solid rgba(242, 240, 235, 0.11);
-  border-radius: 999px;
-}
-.segmented {
-  gap: 4px;
-  padding: 4px;
-}
-.segmented button {
-  min-height: 36px;
-  padding: 8px 15px;
-  border: 0;
-  border-radius: 999px;
-  background: transparent;
-  color: #a3a29e;
-  cursor: pointer;
-  font: inherit;
-  font-size: 13px;
-  line-height: 1.4;
-  white-space: nowrap;
-  transition:
-    color 160ms ease,
-    background 160ms ease;
-}
-.segmented button[aria-pressed="true"] {
-  background: rgba(255, 255, 255, 0.065);
-  color: #f2f0eb;
-}
-.segmented button:hover {
-  color: #f2f0eb;
-  background: rgba(255, 255, 255, 0.075);
-}
-.swatches {
-  gap: 10px;
-  min-height: 46px;
-  padding: 4px 13px;
-}
-.swatch {
-  width: 26px;
-  height: 26px;
-  padding: 0;
-  border: 0;
-  border-radius: 50%;
-  background: var(--swatch);
-  box-shadow: inset 0 0 0 1px #ffffff2e;
-  cursor: pointer;
-}
-.swatch[aria-pressed="true"] {
-  box-shadow:
-    inset 0 0 0 1px #ffffff2e,
-    0 0 0 2px #030304,
-    0 0 0 3.5px #f2f0eb;
-}
-.segmented button:focus-visible,
-.swatch:focus-visible {
-  outline: 2px solid #f2f0eb;
-  outline-offset: 3px;
-}
-.demoNote {
-  margin: 19px 0 0;
-  text-align: center;
-  color: #8b8b87;
-  font-size: 11px;
-  line-height: 1.6;
-}
-
-.workflow {
-  padding-top: 54px;
-  padding-bottom: 72px;
-}
-.journey {
-  padding: 44px 0 40px;
-  border-top: 1px solid var(--line);
-}
-.journey h2 {
-  margin: 0 0 38px;
-}
-.journeyTrack {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) 34px minmax(0, 1fr) 34px minmax(0, 1.35fr);
-  align-items: center;
-  gap: 18px;
-}
-.journeyStop {
-  min-width: 0;
-  text-align: center;
-}
-.journeyArrow {
-  margin-top: -30px;
-  color: #8c8c88;
-  text-align: center;
-  font-size: 28px;
-}
-.stopLabel {
-  min-height: 34px;
-  margin: 20px 0 0;
-  color: var(--muted);
-  font-size: 13px;
-  line-height: 1.6;
-}
-.keyScene,
-.speakScene,
-.typedScene {
-  min-height: 170px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 10px;
-}
-.keyScene kbd {
-  min-width: 58px;
-  height: 58px;
-  padding: 0 16px;
+.demoPrompt kbd {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  border: 1px solid #404143;
-  border-bottom-width: 3px;
-  border-radius: 10px;
-  background: #101113;
-  color: #d4d3ce;
-  /* The Option sign is missing from the subset mono font; the system face draws it at key size. */
-  font:
-    22px -apple-system,
-    BlinkMacSystemFont,
-    sans-serif;
+  gap: 6px;
+  min-width: 30px;
+  height: 28px;
+  padding: 0 8px;
+  border-radius: 7px;
+  border: 1px solid #ffffff29;
+  background: #ffffff0d;
+  box-shadow: 0 2px #ffffff24;
+  font: inherit;
+  color: var(--fg);
+  transition:
+    background 150ms,
+    transform 150ms,
+    box-shadow 150ms;
 }
-.speakScene .pill {
-  --pill-width: 132px;
+.demoPrompt kbd span {
+  font-size: 16px;
 }
-.typedScene .textWindow {
-  width: 100%;
-  border-color: #343538;
-  border-radius: 11px;
-  background: #101113;
-  -webkit-backdrop-filter: none;
-  backdrop-filter: none;
+.demoHint {
+  margin-left: 6px;
+}
+.demoPrompt:active kbd,
+.voiceDemo[data-state="speaking"] kbd {
+  transform: translateY(2px);
+  background: #d46b7833;
+  border-color: #d46b7885;
   box-shadow: none;
 }
-.typedScene .typedText {
-  min-height: 0;
-  padding: 18px 16px 22px;
-  font-size: 14px;
-}
-.flowNote {
-  margin: 34px 0 0;
+.demoText {
+  position: absolute;
+  bottom: calc(100% - var(--center) + var(--lip) * 0.15 + 39px);
+  min-height: 1.5em;
+  width: 100%;
+  pointer-events: none;
   text-align: center;
-  color: var(--dim);
-  font-size: 13px;
-  line-height: 1.7;
-}
-.storageFacts {
-  display: flex;
-  justify-content: center;
-  flex-wrap: wrap;
-  gap: 30px;
+  font-size: clamp(16px, 1.57vw, 23px);
   margin: 0;
-  padding: 28px 0 0;
-  border-top: 1px solid var(--line);
-  list-style: none;
-  color: #aaa9a4;
-  font-size: 13px;
+  color: #fff2ee;
 }
-.storageFacts li {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-.storageFacts li > span {
-  color: #d3d1cb;
-}
-
-.visualSetup {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 40px;
-  margin: 42px 0;
-  padding: 0;
-  list-style: none;
-}
-.visualSetup > li {
-  min-width: 0;
-}
-.installDiagram {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 27px;
-  height: 145px;
-}
-.installArrow {
-  color: var(--dim);
-  font-size: 25px;
-}
-.applicationsFolder {
-  display: grid;
-  justify-items: center;
-  gap: 8px;
-  color: #aeb5ba;
-  font-size: 10px;
-}
-.folderIcon {
-  width: 70px;
-  height: 61px;
-  fill: #293c4a;
-  stroke: #8095a5;
-  stroke-width: 1;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-}
-.modelDiagram {
-  height: 145px;
-  border: 1px solid #343538;
-  border-radius: 11px;
-  background: #101113;
-  text-align: left;
-}
-.modelContent {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 10px;
-  margin: 24px 17px 16px;
-  font-size: 13px;
-}
-.modelSize {
-  padding: 5px 13px;
-  border-radius: 5px;
-  background: #44474b;
-  font-size: 11px;
-}
-.modelSource {
-  color: var(--dim);
-  font-size: 10px;
-  text-align: center;
-}
-.visualSetup h3 {
-  margin: 20px 0 0;
+.voiceDemo:is([data-state="speaking"], [data-state="transcribing"]) .demoText {
+  color: #dacac8;
   font-size: 14px;
-  line-height: 1.7;
-  font-weight: 500;
 }
-.visualSetup h3 > span {
-  margin-right: 12px;
-  color: var(--dim);
-  font:
-    11px "Nee Mono",
-    monospace;
+.voiceDemo[data-state="done"] .demoText::after {
+  content: "";
+  display: inline-block;
+  width: 2px;
+  height: 1.1em;
+  background: #ff9da9;
+  margin-left: 4px;
+  vertical-align: -0.12em;
+  animation: caretBlink 1s steps(1) 3;
 }
-
-@media (max-width: 1000px) and (min-width: 701px) {
-  .journeyTrack {
-    grid-template-columns: minmax(0, 1fr) 18px minmax(0, 1fr) 18px minmax(0, 1.45fr);
-    gap: 10px;
+@media (hover: hover) {
+  .voiceDemo:is([data-state="rest"], [data-state="done"]) button:hover .lips {
+    transform: scale(1.05);
   }
-  .keyScene kbd {
-    min-width: 46px;
-    height: 46px;
-    padding-inline: 10px;
+  .voiceDemo:is([data-state="rest"], [data-state="done"]) button:hover .gap {
+    height: 29%;
   }
-  .speakScene .pill {
-    --pill-width: 104px;
-  }
-  .stopLabel {
-    font-size: 12px;
+  .voiceDemo:is([data-state="rest"], [data-state="done"]) .demoPrompt:hover kbd {
+    background: #ffffff1a;
   }
 }
-
-@media (max-width: 700px) {
-  .workflow {
-    padding-top: 20px;
-    padding-bottom: 42px;
-  }
-  .journey {
-    padding: 35px 0 34px;
-  }
-  .journey h2 {
-    margin-bottom: 22px;
-  }
-  .journeyTrack {
-    grid-template-columns: minmax(0, 1fr);
-    justify-items: center;
-    gap: 14px;
-  }
-  .journeyStop {
-    width: min(100%, 350px);
-  }
-  .journeyArrow {
-    margin: 0;
-    font-size: 24px;
-    line-height: 1;
-    transform: rotate(90deg);
-  }
-  .keyScene,
-  .speakScene,
-  .typedScene {
-    min-height: 96px;
-  }
-  .stopLabel {
-    min-height: 24px;
-    margin-top: 12px;
-    font-size: 12px;
-  }
-  .storageFacts {
-    justify-content: flex-start;
-    gap: 13px 22px;
-    font-size: 12px;
-  }
-  .visualSetup {
-    grid-template-columns: 1fr;
-    gap: 32px;
-    max-width: 330px;
-    margin-inline: auto;
+@media (max-width: 1000px) {
+  .voiceDemo {
+    --lip: 34vw;
   }
 }
-
-@media (max-width: 600px) {
-  .macDesktop {
-    padding: 6px;
-    border-radius: 17px;
+@media (max-width: 760px) {
+  .voiceDemo {
+    width: 100%;
+    --lip: min(59vw, 290px);
+    --center: calc(50% - 20px);
+    --prompt-offset: 68px;
+    min-height: calc(var(--lip) * 0.3 + 164px);
+    margin-bottom: 24px;
   }
-  .desktopScreen {
-    aspect-ratio: auto;
-    height: 420px;
-    border-radius: 11px;
+  .demoText {
+    bottom: calc(100% - var(--center) + var(--lip) * 0.15 + 24px);
+    font-size: 15px;
   }
-  .desktopMenuMark {
-    right: 35%;
-    height: 20px;
-  }
-  .desktopMenuMark svg {
-    width: 12px;
-    height: 12px;
-  }
-  .desktopWindow {
-    top: 64px;
-    left: 14px;
-    width: calc(100% - 28px);
-  }
-  .desktopPill {
-    bottom: 14px;
-  }
-  .desktopPill .pill {
-    --pill-width: 58px;
-  }
-  .typedText {
-    font-size: 14px;
-  }
-  .previewControls {
-    gap: 9px;
-    margin-top: 23px;
-  }
-  .segmented button {
-    padding-inline: 11px;
-    font-size: 12px;
-  }
-  .demoNote {
-    margin-top: 16px;
-    font-size: 10px;
+  .demoPrompt {
+    top: calc(var(--lip-bottom) + var(--prompt-offset) - 14px);
   }
 }
-
 @media (prefers-reduced-motion: reduce) {
-  .pill,
-  .segmented button {
-    transition: none;
+  .voiceDemo *,
+  .voiceDemo *::after {
+    animation: none !important;
+    transition: none !important;
+    transform: none !important;
   }
-  .pill[data-phase="recording"] .pillSlot,
-  .caret {
-    animation: none;
+  .voiceDemo[data-state="transcribing"] .gap i {
+    opacity: 0.82;
+  }
+}
+
+@keyframes transcribe {
+  0%,
+  100% {
+    opacity: 0.38;
+    transform: translateY(12%) scale(0.75);
+  }
+  50% {
+    opacity: 0.88;
+    transform: translateY(-22%);
+  }
+}
+
+@keyframes caretBlink {
+  50% {
+    opacity: 0;
   }
 }

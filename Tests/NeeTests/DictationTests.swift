@@ -2,6 +2,14 @@ import XCTest
 @testable import Nee
 
 final class DictationTests: XCTestCase {
+    func testReleaseAtTapThresholdStopsImmediately() {
+        var dictation = Dictation()
+        XCTAssertEqual(dictation.handle(.keyDown), .startRecording)
+        XCTAssertNil(dictation.handle(.keyDown))
+        XCTAssertEqual(dictation.handle(.keyUp(heldFor: Dictation.tapThreshold)), .stopAndTranscribe)
+        XCTAssertEqual(dictation.state, .transcribing)
+    }
+
     func testHoldRecordsUntilRelease() {
         var dictation = Dictation()
         XCTAssertEqual(dictation.handle(.keyDown), .startRecording)

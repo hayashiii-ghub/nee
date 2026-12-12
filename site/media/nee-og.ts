@@ -1,4 +1,5 @@
-import { renderDesktopPreview } from "../src/render";
+import { siteCopy } from "../src/copy";
+import { mouth } from "../src/render";
 
-const preview = document.querySelector(".og-product");
-if (preview) preview.innerHTML = renderDesktopPreview("en", { phase: "typed", tint: 2 });
+document.querySelector("h1")!.textContent = siteCopy.en.heroTitle;
+document.querySelector(".voiceDemo")!.innerHTML = mouth;
