@@ -158,8 +158,8 @@
   color: #f2f3f1;
 }
 .desktopMenuMark svg {
-  width: 15px;
-  height: 15px;
+  width: 13px;
+  height: 13px;
 }
 .desktopWindow {
   position: absolute;
@@ -530,8 +530,8 @@
     height: 20px;
   }
   .desktopMenuMark svg {
-    width: 13px;
-    height: 13px;
+    width: 12px;
+    height: 12px;
   }
   .desktopWindow {
     top: 64px;
