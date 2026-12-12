@@ -9,6 +9,7 @@ MODE="${1:-run}"
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 APP_BUNDLE="$ROOT_DIR/dist/nee.app"
 INSTALLED_APP="/Applications/nee.app"
+APP_NAME="nee."
 BUNDLE_ID="work.hayashigoto.nee"
 MIN_SYSTEM_VERSION="26.0"
 APP_VERSION="${NEE_VERSION:-0.0.0}"
@@ -21,7 +22,7 @@ SPARKLE_KEYCHAIN_ACCOUNT="work.hayashigoto.nee"
 # macOS ties the Microphone and Accessibility grants to the signature. This self-signed certificate keeps
 # it the same from build to build; an ad-hoc signature changes with every build and loses the grants.
 SIGNING_IDENTITY="${NEE_CODESIGN_IDENTITY:-nee Code Signing}"
-ENGINE_DIR="$ROOT_DIR/vendor/crispasr"
+source "$ROOT_DIR/script/engine_version.sh"
 SPARKLE_FRAMEWORK="$ROOT_DIR/.build/artifacts/sparkle/Sparkle/Sparkle.xcframework/macos-arm64_x86_64/Sparkle.framework"
 
 case "$MODE" in
@@ -42,15 +43,15 @@ case "$MODE" in
 esac
 APP_CONTENTS="$APP_BUNDLE/Contents"
 
-if [[ "$SIGNING_IDENTITY" != "-" && "$(security find-identity -p codesigning)" != *"\"$SIGNING_IDENTITY\""* ]]; then
+if [[ "$SIGNING_IDENTITY" == "-" || "$(security find-identity -p codesigning)" != *"\"$SIGNING_IDENTITY\""* ]]; then
   if [[ "$MODE" == "package" ]]; then
     echo "signing identity \"$SIGNING_IDENTITY\" is not in the Keychain; a release signed without it would reset everyone's permissions" >&2
     exit 1
   fi
   SIGNING_IDENTITY="-"
 fi
-if [[ ! -x "$ENGINE_DIR/crispasr" ]]; then
-  echo "Speech engine not found. Run script/fetch_engine.sh first." >&2
+if [[ ! -x "$ENGINE_DIR/crispasr" || ! -f "$ENGINE_DIR/libc2pa_c.dylib" ]]; then
+  echo "CrispASR $CRISPASR_VERSION not found. Run make engine first." >&2
   exit 1
 fi
 
@@ -60,7 +61,7 @@ BUILD_BINARY="$(swift build -c "$CONFIGURATION" --show-bin-path)/nee"
 
 if [[ "$MODE" != "package" ]]; then
   # Both copies share the shortcut and the engine port, so neither may keep running.
-  pkill -f "/nee.app/Contents/" >/dev/null 2>&1 || true
+  pkill -f '^/.*/nee[.]app/Contents/(MacOS/nee( |$)|Helpers/crispasr --server )' >/dev/null 2>&1 || true
 fi
 
 rm -rf "$APP_BUNDLE"
@@ -73,7 +74,8 @@ install_name_tool -add_rpath "@executable_path/../Frameworks" "$APP_CONTENTS/Mac
 # crispasr loads libc2pa_c.dylib from its own folder.
 cp "$ENGINE_DIR/crispasr" "$ENGINE_DIR/libc2pa_c.dylib" "$APP_CONTENTS/Helpers/"
 cp "$ENGINE_DIR/LICENSE" "$ENGINE_DIR/THIRD_PARTY_NOTICES.txt" "$APP_CONTENTS/Resources/crispasr/"
-cp "$ROOT_DIR/Assets/MenuBarTemplate.svg" "$ROOT_DIR/LICENSE" "$ROOT_DIR/THIRD_PARTY_NOTICES.md" "$APP_CONTENTS/Resources/"
+cp "$ROOT_DIR"/Assets/MenuBar{,Recording,Transcribing}Template.svg "$ROOT_DIR/LICENSE" "$ROOT_DIR/THIRD_PARTY_NOTICES.md" "$APP_CONTENTS/Resources/"
+cp "$ROOT_DIR/site/public/nee/nee-wordmark.svg" "$APP_CONTENTS/Resources/"
 xcrun actool "$ROOT_DIR/Assets/nee.icon" \
   --compile "$APP_CONTENTS/Resources" \
   --platform macosx \
@@ -91,9 +93,13 @@ cat >"$APP_CONTENTS/Info.plist" <<PLIST
   <key>CFBundleIdentifier</key>
   <string>$BUNDLE_ID</string>
   <key>CFBundleName</key>
-  <string>nee</string>
+  <string>$APP_NAME</string>
+  <key>CFBundleDevelopmentRegion</key>
+  <string>en</string>
   <key>CFBundleDisplayName</key>
   <string>nee</string>
+  <key>SUBundleName</key>
+  <string>$APP_NAME</string>
   <key>CFBundleIconFile</key>
   <string>nee.icns</string>
   <key>CFBundleIconName</key>
@@ -119,7 +125,7 @@ cat >"$APP_CONTENTS/Info.plist" <<PLIST
   <key>NSPrincipalClass</key>
   <string>NSApplication</string>
   <key>NSMicrophoneUsageDescription</key>
-  <string>nee listens while you dictate and turns what you say into text on this Mac.</string>
+  <string>$APP_NAME listens while you dictate and turns what you say into text on this Mac.</string>
   <key>NSAppTransportSecurity</key>
   <dict>
     <key>NSAllowsLocalNetworking</key>
@@ -128,6 +134,13 @@ cat >"$APP_CONTENTS/Info.plist" <<PLIST
 </dict>
 </plist>
 PLIST
+
+# Finder uses the localized name only when the base CFBundleDisplayName matches the filename.
+for language in en ja; do
+  locale_dir="$APP_CONTENTS/Resources/$language.lproj"
+  mkdir -p "$locale_dir"
+  printf '"CFBundleDisplayName" = "%s";\n' "$APP_NAME" > "$locale_dir/InfoPlist.strings"
+done
 
 for target in "$APP_CONTENTS/Helpers/libc2pa_c.dylib" "$APP_CONTENTS/Helpers/crispasr" "$APP_BUNDLE"; do
   codesign --force --sign "$SIGNING_IDENTITY" "$target"

@@ -16,22 +16,14 @@
     {
       "layers": [
         {
-          "image-name-specializations": [
-            {
-              "value": "01-nee.svg"
-            },
-            {
-              "appearance": "light",
-              "value": "01-nee-light.svg"
-            }
-          ],
-          "opacity": 0.9,
+          "image-name": "01-nee.svg",
+          "opacity": 1,
           "name": "01-nee"
         }
       ],
       "shadow": {
         "kind": "neutral",
-        "opacity": 0.42
+        "opacity": 0.36
       },
       "translucency": {
         "enabled": false,

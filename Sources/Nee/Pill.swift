@@ -5,6 +5,44 @@ enum PillPhase: Equatable {
     case idle
     case recording
     case transcribing
+
+    var label: String {
+        switch self {
+        case .idle: NeeApplication.displayName
+        case .recording: "Recording"
+        case .transcribing: "Transcribing"
+        }
+    }
+
+    @MainActor
+    func menuBarImage(in bundle: Bundle = .main) -> NSImage? {
+        let name = switch self {
+        case .idle: "MenuBarTemplate"
+        case .recording: "MenuBarRecordingTemplate"
+        case .transcribing: "MenuBarTranscribingTemplate"
+        }
+        let description = self == .idle ? label : "\(NeeApplication.displayName) \(label)"
+        guard let url = bundle.url(forResource: name, withExtension: "svg"),
+              let image = NSImage(contentsOf: url) else {
+            return NSImage(systemSymbolName: "capsule", accessibilityDescription: description)
+        }
+        image.isTemplate = true
+        image.accessibilityDescription = description
+        return image
+    }
+
+    func mouthSize(in size: CGSize, hovered: Bool, level: CGFloat, reduceMotion: Bool) -> CGSize {
+        switch self {
+        case .idle:
+            return CGSize(width: size.width * 0.66, height: hovered ? 1.5 + size.height * 0.1925 : 2.65)
+        case .recording:
+            let volume: CGFloat = reduceMotion ? 0.5 : level
+            return CGSize(width: size.width * (0.55 - 0.22 * volume),
+                          height: size.height * (3.2 + 6 * volume) / 15)
+        case .transcribing:
+            return CGSize(width: size.width * 0.49, height: size.height * 0.5)
+        }
+    }
 }
 
 final class PillModel: ObservableObject {
@@ -12,6 +50,12 @@ final class PillModel: ObservableObject {
     @Published var statusNote: String?
     @Published var level: CGFloat = 0
     @Published var isHovered = false
+
+    func push(level sample: Float) {
+        // At 20 Hz, follow the start of a syllable quickly and ease back between syllables.
+        let target = CGFloat(min(1, max(0, sample)))
+        level += (target - level) * (target > level ? 0.79 : 0.35)
+    }
 }
 
 /// The small indicator that stays at the bottom of the screen. Pressing it works like the shortcut.
@@ -20,6 +64,7 @@ final class PillModel: ObservableObject {
 final class Pill {
     /// Room around the capsule for its shadow. Clicks here still count, which makes the small resting pill easier to hit.
     static let margin: CGFloat = 6
+    static let restingSize = NSSize(width: 40, height: 12)
     private static let expandedSize = NSSize(width: 48, height: 15)
     private static let bottomGap: CGFloat = 2
 
@@ -112,14 +157,10 @@ final class Pill {
         }
     }
 
-    func push(level: Float) {
-        model.level = CGFloat(min(1, max(0, level)))
-    }
-
     private func layout(animated: Bool) {
         guard let visible = (NSScreen.main ?? NSScreen.screens.first)?.visibleFrame else { return }
         let resting = model.phase == .idle && !model.isHovered
-        let body = resting ? NSSize(width: 40, height: 12) : Self.expandedSize
+        let body = resting ? Self.restingSize : Self.expandedSize
         let size = NSSize(width: body.width + 2 * Self.margin, height: body.height + 2 * Self.margin)
         let frame = NSRect(x: visible.midX - size.width / 2, y: visible.minY + Self.bottomGap, width: size.width, height: size.height)
         guard animated, !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion else {
@@ -127,8 +168,8 @@ final class Pill {
             return
         }
         NSAnimationContext.runAnimationGroup { context in
-            context.duration = 0.16
-            context.timingFunction = CAMediaTimingFunction(name: .easeOut)
+            context.duration = resting ? 0.27 : 0.18
+            context.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
             panel.animator().setFrame(frame, display: true)
         }
     }
@@ -166,40 +207,64 @@ private final class PassthroughHostingView<Content: View>: NSHostingView<Content
     override func hitTest(_ point: NSPoint) -> NSView? { nil }
 }
 
-private struct PillView: View {
+struct PillView: View {
     @ObservedObject var model: PillModel
     @AppStorage(PillTint.storageKey) private var tint = PillSwatch.rose.value
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
-        let color = PillTint.color(tint)
         GeometryReader { geometry in
             let size = geometry.size
+            let mouth = model.phase.mouthSize(in: size, hovered: model.isHovered,
+                                             level: model.level, reduceMotion: reduceMotion)
             Capsule()
                 .fill(.clear)
                 .glassEffect(.regular, in: Capsule())
-                .overlay { Capsule().fill(color.opacity(0.8)) }
+                .overlay { Capsule().fill(PillTint.surface(tint)) }
                 .overlay {
-                    if model.phase == .transcribing {
-                        ProgressView().controlSize(.mini)
-                            .tint(PillTint.mouthColor(tint))
-                            .accessibilityLabel("Transcribing")
-                    } else {
-                        let recording = model.phase == .recording
-                        let restGap = 1.5 + (model.isHovered ? size.height * 0.55 * 0.35 : 0)
-                        let activeGap = reduceMotion ? 4 : 2.5 + 3 * model.level
-                        let gap = recording ? activeGap : restGap
-                        Capsule()
-                            .fill(PillTint.mouthColor(tint))
-                            .overlay { Capsule().stroke(.white.opacity(0.22), lineWidth: 0.4) }
-                            .frame(width: size.width * 0.66, height: gap)
-                            .animation(reduceMotion ? nil : .easeOut(duration: 0.085), value: gap)
-                            .accessibilityLabel(recording ? "Recording" : "nee")
-                    }
+                    Capsule()
+                        .fill(PillTint.mouthColor(tint))
+                        .overlay { Capsule().stroke(.white.opacity(0.18), lineWidth: 0.4) }
+                        .overlay {
+                            if model.phase == .transcribing {
+                                TranscriptionDots(diameter: size.height * 0.157, reduceMotion: reduceMotion)
+                                    .foregroundStyle(PillTint.isDark(tint) ? Color.black : Color.white)
+                                    .transition(.opacity)
+                            }
+                        }
+                        .frame(width: mouth.width, height: mouth.height)
+                        .animation(reduceMotion ? nil : .easeOut(duration: 0.065), value: model.level)
+                        .animation(reduceMotion ? nil : .easeInOut(duration: 0.18), value: model.isHovered)
+                        .animation(reduceMotion ? nil : .easeInOut(duration: model.phase == .idle ? 0.27 : 0.17),
+                                   value: model.phase)
                 }
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel(model.phase.label)
         }
         .padding(Pill.margin)
         .environment(\.controlActiveState, .active)
+    }
+}
+
+private struct TranscriptionDots: View {
+    let diameter: CGFloat
+    let reduceMotion: Bool
+
+    var body: some View {
+        TimelineView(.animation(minimumInterval: 1.0 / 30, paused: reduceMotion)) { context in
+            let time = context.date.timeIntervalSinceReferenceDate
+            HStack(spacing: diameter * 1.25) {
+                ForEach(0..<3, id: \.self) { index in
+                    let phase = (time - Double(index) * 0.16) * 2 * .pi / 0.89
+                    let wave = reduceMotion ? 1 : (1 + cos(phase)) / 2
+                    Circle()
+                        .frame(width: diameter, height: diameter)
+                        .scaleEffect(0.75 + 0.25 * wave)
+                        .opacity(0.38 + 0.5 * wave)
+                        .offset(y: reduceMotion ? 0 : diameter * (0.12 - 0.34 * wave))
+                }
+            }
+        }
     }
 }
 

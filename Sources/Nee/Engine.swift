@@ -2,7 +2,9 @@ import Foundation
 
 /// Keeps the bundled speech engine running while the app is open, so the model loads once and each dictation only pays for inference.
 final class Engine {
-    static let port = 8793
+    private static let host = "127.0.0.1"
+    private static let port = 8793
+    static let baseURL = URL(string: "http://\(host):\(port)")!
     static let modelsDirectory = FileManager.default
         .urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
         .appendingPathComponent("nee/models", isDirectory: true)
@@ -20,7 +22,7 @@ final class Engine {
     private var missingModel = false
 
     static func isReady() async -> Bool {
-        let url = URL(string: "http://127.0.0.1:\(port)/health")!
+        let url = baseURL.appendingPathComponent("health")
         let request = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 1)
         struct Health: Decodable { let status: String }
         guard let (data, response) = try? await URLSession.shared.data(for: request),
@@ -53,13 +55,12 @@ final class Engine {
         // A force-quit skips stop(), leaving an engine that still holds the port and the model's memory.
         let cleanup = Process()
         cleanup.executableURL = URL(fileURLWithPath: "/usr/bin/pkill")
-        cleanup.arguments = ["-f", helper.path]
-        try? cleanup.run()
-        cleanup.waitUntilExit()
+        cleanup.arguments = ["-f", "^" + NSRegularExpression.escapedPattern(for: helper.path) + " --server "]
+        if (try? cleanup.run()) != nil { cleanup.waitUntilExit() }
 
         let process = Process()
         process.executableURL = helper
-        process.arguments = ["--server", "-m", model.path, "--host", "127.0.0.1", "--port", String(Self.port)]
+        process.arguments = ["--server", "-m", model.path, "--host", Self.host, "--port", String(Self.port)]
         process.standardOutput = FileHandle.nullDevice
         process.standardError = FileHandle.nullDevice
         guard (try? process.run()) != nil else { return false }

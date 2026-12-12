@@ -8,6 +8,7 @@ build:
 check:
 	swift test
 	bash -n script/build_and_run.sh
+	bash -n script/engine_version.sh
 	bash -n script/fetch_engine.sh
 	@# The settings panel sources are mirrored by hand from cc: and ato?. No repository depends on
 	@# another, so this only compares the copies when a cc: checkout sits beside this one.

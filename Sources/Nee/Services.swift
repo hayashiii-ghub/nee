@@ -37,8 +37,6 @@ final class Recorder {
 
 /// Sends the recording to a speech engine on this Mac that speaks the OpenAI transcription protocol.
 struct Transcriber {
-    private let base = URL(string: "http://127.0.0.1:\(Engine.port)")!
-
     /// The engine takes a few seconds to load the model after launch; a dictation made in that window waits for it.
     private func waitUntilReady() async throws {
         for _ in 0..<100 {
@@ -50,7 +48,7 @@ struct Transcriber {
 
     func transcribe(_ wav: URL) async throws -> String {
         try await waitUntilReady()
-        let endpoint = base.appendingPathComponent("v1/audio/transcriptions")
+        let endpoint = Engine.baseURL.appendingPathComponent("v1/audio/transcriptions")
         let boundary = UUID().uuidString
         var request = URLRequest(url: endpoint)
         request.httpMethod = "POST"
