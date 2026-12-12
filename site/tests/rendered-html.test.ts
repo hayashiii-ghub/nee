@@ -29,6 +29,15 @@ test("builds the nee site at the root with its social image and download link", 
   assert.match(html, /property="og:url" content="https:\/\/nee\.shigoto\.dev\/"/);
   assert.ok(html.includes(`property="og:image" content="${ogURL}"`));
   assert.ok(html.includes(`name="twitter:image" content="${ogURL}"`));
+  const faviconHash = createHash("sha256")
+    .update(readFileSync(join(distRoot, "nee/nee-favicon.svg")))
+    .digest("hex")
+    .slice(0, 12);
+  assert.ok(
+    html.includes(
+      `<link rel="icon" href="/nee/nee-favicon.svg?v=${faviconHash}" type="image/svg+xml">`,
+    ),
+  );
   assert.match(html, /releases\/latest\/download\/nee-macos\.zip/);
   assert.match(html, /Not notarized by Apple/);
 

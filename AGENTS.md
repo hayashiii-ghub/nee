@@ -10,7 +10,7 @@ User guidance belongs in `README.md`; repository procedures belong here. Keep bo
 - `make check` runs the tests and syntax-checks the scripts. `make run` builds and opens `dist/nee.app`; `make install` also replaces `/Applications/nee.app`. Both stop any running copy first.
 - Builds are signed with the self-signed certificate `nee Code Signing` from the login Keychain. It keeps the app's identity the same from build to build, so macOS keeps the Microphone and Accessibility grants across rebuilds and updates. Never export or log its private key. Without the certificate, `run` and `install` fall back to ad-hoc signing and the grants reset on every build; `package` refuses. A replacement certificate resets the grants once for everyone.
 - Preserve identity `work.hayashigoto.nee`. The pill must never become the key window or activate the app; the dictated text is pasted into whichever app has focus.
-- `Assets/nee.icon` follows the cc: icon: the same fills and layer treatment. The icon and menu bar template match the default pill outline with a narrow central slot.
+- `Assets/nee.icon` follows the cc: icon: the same fills and layer treatment. The icon matches the default pill outline with a narrow central slot. The menu bar template (and the site's menu bar preview) draws the app icon in outline: a rounded frame with the pill low, where the icon has it.
 - Do not edit generated `.build/`, `dist/`, `vendor/`, or `site/.cloudflare/`.
 
 ## Site
