@@ -9,7 +9,7 @@ Macで話した言葉を、いま使っているアプリに入力します。�
 ### 1. アプリを入れる
 
 `nee-macos.zip` を開き、「nee.」（`nee.app`）を「アプリケーション」に移します。
-Appleの公証は受けていません。初回起動がブロックされたら、配布元を確認したうえで、システム設定の「プライバシーとセキュリティ」から「このまま開く」を選びます。
+Appleの公証は受けていません。[初回起動がブロックされたら](https://support.apple.com/102445)、配布元を確認したうえで、システム設定の「プライバシーとセキュリティ」から「このまま開く」を選びます。
 
 ### 2. 音声モデルを入れる
 
@@ -20,9 +20,12 @@ Macを操作できるAIに任せる場合は、次の文を渡してください
 
 > https://github.com/hayashiii-ghub/nee のREADMEを読んで、nee. の音声モデルをセットアップして。保存先は `~/Library/Application Support/nee/models/`。モデルがない場合だけダウンロードし、`script/fetch_engine.sh` の full 用SHA-256と一致することを確認してから配置して。nee. を起動し直し、`http://127.0.0.1:8793/health` が `status: ok` を返すことを確認して。
 
-### 3. 話してみる
+<a name="3-話してみる"></a>
+
+## 使い方
 
 nee. を起動し、マイクを許可します。すでに起動していたら一度終了し、開き直します。
+
 入力先にカーソルを置き、**Option + N** か画面下のピルを押して話します。
 
 - 長押しすると、離したときに文字起こしが始まります。
@@ -66,7 +69,9 @@ docker compose run --rm dev bun run test
 docker compose run --rm --service-ports dev bun run dev
 ```
 
-[プレビュー](http://localhost:8797)を確認したら、Control + Cで終了します。同じコンテナで `bun run cf:check` と `bun run cf:check:production` を実行すると、公開せずに検査できます。公開手順は [AGENTS.md](AGENTS.md#site) にあります。
+[プレビュー](http://localhost:8797)を確認したら、Control + Cで終了します。同じサービスで `bun run cf:check` と `bun run cf:check:production` を実行すると、公開せずに検査できます。公開手順は [AGENTS.md](AGENTS.md#site) にあります。
+
+## ライセンスとクレジット
 
 音声認識には[Cohere Transcribe 2](https://huggingface.co/CohereLabs/cohere-transcribe-2.0)と[CrispASR](https://github.com/CrispStrobe/CrispASR)を使っています。
 

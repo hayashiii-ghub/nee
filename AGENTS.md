@@ -4,11 +4,14 @@ Keep user instructions in `README.md` and repository rules here. Ask before addi
 
 ## App
 
-- Use Xcode on macOS 26+ and the Makefile. The UI is in English. Keep `Sources/Nee/Shared` identical to the hand-mirrored copies in cc: and ato?. Reuse the shared controls. Run `make check` for tests, script syntax and the comparison with a sibling cc: checkout.
 - Keep `work.hayashigoto.nee`, `nee.app`, the executable and the model path stable. Finder gets `nee.` from the localized display name. Keep the unlocalized display name aligned with the filename.
 - The pill must never activate the app or become key. Keep the hold/tap behavior in `Dictation.swift`, the menu bar states and the site demo in sync. Center the mouth at 65% of the app icon and favicon height. The app and site share `site/public/nee/nee-wordmark.svg`.
 - Pin the CrispASR version and archive checksum together in `script/engine_version.sh`. Pin model revisions and checksums in `script/fetch_engine.sh` and match the full model link in the README. Run `make engine` after changing versions. The first sorted `.gguf` in `~/Library/Application Support/nee/models` is loaded by the bundled helper on `127.0.0.1:8793`.
 - `make run` and `make install` stop running copies. Without the login Keychain certificate `nee Code Signing`, these builds fall back to ad-hoc signing and macOS grants can reset. Preserve the certificate and never log or export private keys.
+
+## Development
+
+- Use Xcode on macOS 26+ and the Makefile. The UI is in English. Keep `Sources/Nee/Shared` identical to the hand-mirrored copies in cc: and ato?. Reuse the shared controls. Run `make check` for tests, script syntax and the comparison with a sibling cc: checkout.
 
 ## Site
 
