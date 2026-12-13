@@ -123,7 +123,12 @@ for (const language of ["en", "ja"] as const) {
     assert.doesNotMatch(setup, /Option \+ N|id="how"|local-title/);
     assert.ok(html.includes('href="#install"') && html.includes('id="install"'));
     assert.ok(html.includes("macOS 26+ · Apple Silicon"));
-    assert.match(html, /Cohere Transcribe 2.*2\.3\s?GB/);
+    assert.ok(setup.includes("CrispASR") && setup.includes("GGUF"));
+    assert.match(setup, /Cohere Transcribe 2[^<]*2\.3\s?GB/);
+    assert.match(setup, /Cohere Transcribe 2 Nano[^<]*0\.5\s?GB/);
+    assert.match(copy.agentSetupPrompt, /Cohere Transcribe 2[ (（]+full/);
+    assert.match(copy.agentSetupPrompt, /Cohere Transcribe 2 Nano[ (（]+nano/);
+    assert.ok(copy.agentSetupPrompt.includes("SHA-256"));
     assert.ok(html.includes('data-action="copy-setup"'));
     assert.ok(
       html.includes(

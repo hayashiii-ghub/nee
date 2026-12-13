@@ -13,12 +13,18 @@ Appleの公証は受けていません。[初回起動がブロックされた�
 
 ### 2. 音声モデルを入れる
 
-[音声モデル（約2.3GB）](https://huggingface.co/cstr/cohere-transcribe-2.0-GGUF/resolve/2965d8452a2b9f951439f66bc287ec469a4118af/cohere-transcribe-2-q8_0.gguf)を別途ダウンロードします。
-Finderで **⌘⇧G** を押し、`~/Library/Application Support/` を開きます。その中に `nee/models/` を作り、`cohere-transcribe-2-q8_0.gguf` を置きます。モデルは1つだけ置いてください。
+音声モデルはアプリに含まれていません。nee. に同梱のCrispASRがサーバーモードで扱えるGGUF形式の音声認識モデルを1つ用意してください。
+
+**おすすめのモデル**
+
+- [Cohere Transcribe 2](https://huggingface.co/cstr/cohere-transcribe-2.0-GGUF/resolve/2965d8452a2b9f951439f66bc287ec469a4118af/cohere-transcribe-2-q8_0.gguf)（標準版・約2.3GB）
+- [Cohere Transcribe 2 Nano](https://huggingface.co/cstr/cohere-transcribe-2.0-nano-GGUF/resolve/9a191d6b52e9f34aeb69411cb801c0ec4931f857/cohere-transcribe-2-nano-q8_0.gguf)（軽量版・約0.5GB）
+
+Finderで **⌘⇧G** を押し、`~/Library/Application Support/` を開きます。その中に `nee/models/` を作り、選んだ `.gguf` ファイルを1つだけ置きます。モデルを切り替えるときは、元のファイルを別の場所に移してから新しいファイルを置き、nee. を起動し直します。
 
 Macを操作できるAIに任せる場合は、次の文を渡してください。
 
-> https://github.com/hayashiii-ghub/nee のREADMEを読んで、nee. の音声モデルをセットアップして。保存先は `~/Library/Application Support/nee/models/`。モデルがない場合だけダウンロードし、`script/fetch_engine.sh` の full 用SHA-256と一致することを確認してから配置して。nee. を起動し直し、`http://127.0.0.1:8793/health` が `status: ok` を返すことを確認して。
+> https://github.com/hayashiii-ghub/nee のREADMEを読んで、nee. の音声モデルをセットアップして。`~/Library/Application Support/nee/models/` にモデルがあればそのまま使って。なければ、手持ちのモデル、標準版、軽量版のどれを使うか私に聞いて。推奨モデルをダウンロードする場合は、`script/fetch_engine.sh` の該当するSHA-256（標準版は `full`、軽量版は `nano`）と一致することを確認してから配置して。nee. を起動し直し、`http://127.0.0.1:8793/health` が `status: ok` を返すことを確認して。
 
 <a name="3-話してみる"></a>
 
@@ -56,7 +62,9 @@ make check
 make run
 ```
 
-`make engine` は音声エンジンを取得し、モデルがない場合だけダウンロードします。`make run` は開発版を起動します。`make install` は既存の `/Applications/nee.app` を開発版に置き換えます。
+`make engine` は音声エンジンを取得し、モデルがない場合だけ標準版をダウンロードします。軽量版を使う場合は初回に `NEE_MODEL=nano make engine` を実行します。手持ちのモデルを使う場合は先に上記のフォルダに置いてください。
+
+`make run` は開発版を起動します。`make install` は既存の `/Applications/nee.app` を開発版に置き換えます。
 
 ## サイトを開発する
 
@@ -73,6 +81,6 @@ docker compose run --rm --service-ports dev bun run dev
 
 ## ライセンスとクレジット
 
-音声認識には[Cohere Transcribe 2](https://huggingface.co/CohereLabs/cohere-transcribe-2.0)と[CrispASR](https://github.com/CrispStrobe/CrispASR)を使っています。
+音声認識エンジンには[CrispASR](https://github.com/CrispStrobe/CrispASR)を使っています。推奨モデルは[Cohere Transcribe 2](https://huggingface.co/CohereLabs/cohere-transcribe-2.0)とCohere Transcribe 2 Nanoです。
 
 [MIT](LICENSE) · [第三者ライセンス](THIRD_PARTY_NOTICES.md)
