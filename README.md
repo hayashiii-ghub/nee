@@ -23,7 +23,7 @@ Macを操作できるAIに任せる場合は、次の文を渡してください
 ### 3. 話してみる
 
 nee. を起動し、マイクを許可します。すでに起動していたら一度終了し、開き直します。
-入力先にカーソルを置き、**Option + V** か画面下のピルを押して話します。
+入力先にカーソルを置き、**Option + N** か画面下のピルを押して話します。
 
 - 長押しすると、離したときに文字起こしが始まります。
 - 短く押すと、もう一度押すまで録音します。
@@ -33,14 +33,15 @@ nee. を起動し、マイクを許可します。すでに起動していたら
 
 ## 設定と更新
 
-メニューバーのピルから「Settings」を開きます。先頭の行を押すと、マイク、貼り付け、音声エンジンの状態がわかります。
+メニューバーのピルをクリックすると設定が開きます。先頭の行を押すと、マイク、貼り付け、音声エンジンの状態がわかります。
 
-- 「Dictation shortcut」のキーを押してショートカットを変更します。Escでキャンセルし、「Reset」で初期値に戻せます。
+- 「Dictation shortcut」のキーを押してショートカットを変更します。Escでキャンセルし、「Reset to ⌥N」で初期値に戻せます。
 - 「Pill color」で色を選びます。右端で作った色も保存されます。
+- 「Show in menu bar」は初期状態でオンです。オフにしても、画面下のピルを右クリックして「Settings」を選べます。
 - 「Open at login」でログイン時の起動を切り替えます。
 - 「Updates」でバージョンと自動更新の設定を確認します。「Check for Updates…」で手動でも確認できます。
 
-メニューの「Help」でこの手順を開き、「Quit nee.」で終了します。
+設定の一番下にある「Help」でこの手順を開き、「Quit nee.」で終了します。どちらもメニューバーや画面下のピルを右クリックして選べます。
 
 ## ソースから実行する
 
@@ -54,7 +55,9 @@ make run
 
 `make engine` は音声エンジンを取得し、モデルがない場合だけダウンロードします。`make run` は開発版を起動します。`make install` は既存の `/Applications/nee.app` を開発版に置き換えます。
 
-サイトの開発には共通のDockerイメージ `dev-environment` を使います。
+## サイトを開発する
+
+共通のDockerイメージ `dev-environment` を使い、リポジトリのルートで実行します。Node.js は [`site/.node-version`](site/.node-version)、Bun とビルドツールは [`site/package.json`](site/package.json) に固定しています。
 
 ```sh
 docker compose run --rm dev bun install --frozen-lockfile
@@ -63,7 +66,7 @@ docker compose run --rm dev bun run test
 docker compose run --rm --service-ports dev bun run dev
 ```
 
-[プレビュー](http://localhost:8797)を確認したら、Control + Cで終了します。
+[プレビュー](http://localhost:8797)を確認したら、Control + Cで終了します。同じコンテナで `bun run cf:check` と `bun run cf:check:production` を実行すると、公開せずに検査できます。公開手順は [AGENTS.md](AGENTS.md#site) にあります。
 
 音声認識には[Cohere Transcribe 2](https://huggingface.co/CohereLabs/cohere-transcribe-2.0)と[CrispASR](https://github.com/CrispStrobe/CrispASR)を使っています。
 

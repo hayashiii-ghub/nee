@@ -12,10 +12,12 @@ Keep user instructions in `README.md` and repository rules here. Ask before addi
 
 ## Site
 
-- Run site commands in Docker from the repo root as shown in the README. Keep Node and Bun aligned with the shared image. Vite+ renders the page through `site/src/document.ts`. Edit bilingual copy in `copy.ts` and markup in `render.ts`. Keep requirements, model size and shortcut consistent with the app.
-- Check both languages and preview controls at desktop and phone widths. Stop the server afterward. Capture `/media/nee-og.html` at 1200×630 for `site/public/nee/nee-og.png` when its design changes.
-- `bun run cf:check` and `bun run cf:check:production` are dry runs. Keep deployment configuration in `site/cloudflare.config.ts`. Production uses only `nee.shigoto.dev`.
-- Merge into `main` to publish. Workers Builds runs `bun run check && bun run test && bun run cf:build:production` in `site/`, then `node node_modules/cf/bin/cf deploy --prebuilt --mode production --worker nee-site`. Verify the build for the merged commit and the live site. A manual deploy needs the owner's approval and uses the same CLI in Docker.
+- Use the README's Docker Compose `dev` service from the repo root. Keep Node and Bun aligned with the shared image. Do not edit generated files in `site/.cloudflare/` or `node_modules/`.
+- Vite+ renders the initial English page from `site/src/document.ts` in development and at build time. Put bilingual copy in `copy.ts`, markup in `render.ts`, language selection in `language.ts`, and demo events in `client.ts`. Keep this repository independently buildable.
+- Check both languages, language changes across tabs, mobile and desktop layouts, and preview controls. Stop the server afterward. Capture `/media/nee-og.html` at 1200×630 with local fonts for `site/public/nee/nee-og.png` if its design changes. Keep requirements, model size and shortcut consistent with the app.
+- `bun run cf:check` targets the domainless `nee-site-preview` and `bun run cf:check:production` targets `nee-site` on `nee.shigoto.dev` only. Both are dry runs. Keep deployment settings in `site/cloudflare.config.ts` and production workers.dev disabled.
+- Merge into `main` to publish. Workers Builds runs `bun run check && bun run test && bun run cf:build:production` in `site/`, then `node node_modules/cf/bin/cf deploy --prebuilt --mode production --worker nee-site`. Verify the build for the merged commit, DNS, HTTPS, live assets and interactions before reporting publication.
+- Manual deployment needs approval. Run `docker compose run --rm dev node node_modules/cf/bin/cf` with `auth login --no-browser` if needed. Build the chosen mode explicitly. Builds overwrite `site/.cloudflare/output/v1/`. Verify `buildContext.mode` in `config.json` and `name` and `domains` in `workers/default/worker.config.json` before `deploy --prebuilt --mode <mode> --worker <name> --no-provision`. Confirm zone, DNS handover and HTTPS readiness before applying domains, including via `workers triggers deploy`. Preserve unrelated DNS, email records, app packaging and update feeds.
 
 ## Release
 

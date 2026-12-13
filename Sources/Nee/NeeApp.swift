@@ -2,6 +2,21 @@ import AppKit
 import AVFoundation
 import Combine
 
+@MainActor
+final class MenuBarPreference: ObservableObject {
+    private static let key = "showInMenuBar"
+    private let defaults: UserDefaults
+
+    @Published var isVisible: Bool {
+        didSet { defaults.set(isVisible, forKey: Self.key) }
+    }
+
+    init(defaults: UserDefaults = .standard) {
+        self.defaults = defaults
+        isVisible = defaults.object(forKey: Self.key) as? Bool ?? true
+    }
+}
+
 @main
 @MainActor
 final class NeeApplication: NSObject, NSApplicationDelegate {
@@ -17,19 +32,24 @@ final class NeeApplication: NSObject, NSApplicationDelegate {
     private let engine = Engine()
     private let pill = Pill()
     private let updates = AppUpdateController()
+    private let menuBar = MenuBarPreference()
+    private lazy var statusMenu = StatusMenu(appName: Self.displayName, helpURL: Self.helpURL) { [weak self] in
+        self?.openDashboard()
+    }
     private lazy var dashboard = PanelController(
         title: Self.displayName,
-        size: NSSize(width: 400, height: 400),
+        size: NSSize(width: 400, height: 434),
         onClose: { [unowned self] in updates.clearResult() }
     ) { [unowned self] close in
-        DashboardView(model: pill.model, engine: engine, shortcut: shortcut, updates: updates, onClose: close)
+        DashboardView(model: pill.model, engine: engine, shortcut: shortcut, menuBar: menuBar,
+                      updates: updates, onClose: close)
     }
     private lazy var shortcut = DictationShortcut(
         onDown: { [weak self] in self?.press() },
         onUp: { [weak self] in self?.release() }
     )
     private var statusItem: NSStatusItem?
-    private var menuImageSubscription: AnyCancellable?
+    private var menuBarObservation: AnyCancellable?
     private var pressedAt = Date.distantPast
     private var levelTimer: Timer?
 
@@ -45,19 +65,12 @@ final class NeeApplication: NSObject, NSApplicationDelegate {
     }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
-        let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
-        menuImageSubscription = pill.model.$phase.removeDuplicates().sink { [weak item] phase in
-            item?.button?.image = phase.menuBarImage()
-        }
-        let menu = NSMenu()
-        let openItem = menu.addItem(withTitle: "Settings", action: #selector(openDashboard), keyEquivalent: ",")
-        openItem.target = self
-        let helpItem = menu.addItem(withTitle: "Help", action: #selector(openHelp), keyEquivalent: "")
-        helpItem.target = self
-        menu.addItem(.separator())
-        menu.addItem(withTitle: "Quit \(Self.displayName)", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
-        item.menu = menu
-        statusItem = item
+        pill.setContextMenu(statusMenu.menu)
+        menuBarObservation = menuBar.$isVisible.removeDuplicates()
+            .combineLatest(pill.model.$phase.removeDuplicates())
+            .sink { [weak self] visible, phase in
+                self?.updateMenuBar(visible: visible, phase: phase)
+            }
 
         // Ask at launch so the first dictation is not lost to the permission dialog.
         AVCaptureDevice.requestAccess(for: .audio) { _ in }
@@ -84,12 +97,36 @@ final class NeeApplication: NSObject, NSApplicationDelegate {
         engine.stop()
     }
 
-    @objc private func openDashboard() {
-        dashboard.show()
+    private func updateMenuBar(visible: Bool, phase: PillPhase) {
+        guard visible else {
+            if let statusItem { NSStatusBar.system.removeStatusItem(statusItem) }
+            statusItem = nil
+            return
+        }
+        if statusItem == nil {
+            let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
+            item.autosaveName = "nee"
+            item.button?.target = self
+            item.button?.action = #selector(statusItemClicked)
+            item.button?.sendAction(on: [.leftMouseUp, .rightMouseUp])
+            statusItem = item
+        }
+        let image = phase.menuBarImage()
+        statusItem?.button?.image = image
+        statusItem?.button?.toolTip = image?.accessibilityDescription
+        statusItem?.button?.setAccessibilityLabel(image?.accessibilityDescription ?? Self.displayName)
     }
 
-    @objc private func openHelp() {
-        NSWorkspace.shared.open(Self.helpURL)
+    @objc private func statusItemClicked() {
+        if StatusMenu.isMenuClick(NSApp.currentEvent), let statusItem {
+            statusMenu.show(on: statusItem)
+        } else {
+            openDashboard()
+        }
+    }
+
+    private func openDashboard() {
+        dashboard.show()
     }
 
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {

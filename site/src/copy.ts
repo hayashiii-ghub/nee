@@ -10,7 +10,7 @@ export const siteCopy = {
     meta: {
       title: appName,
       description:
-        "Hold Option + V or the pill and speak. Release to type into the Mac app you’re using.",
+        "Hold Option + N or the pill and speak. Release to type into the Mac app you’re using.",
       imageAlt: `${appName} Give your Mac a mouth. A rose-colored pill opens like a mouth.`,
     },
     skip: "Skip to content",
@@ -22,7 +22,7 @@ export const siteCopy = {
     heroMeta: requirements,
     demo: {
       pill: "Press the pill to try the demo",
-      shortcut: "Try the demo with Option + V",
+      shortcut: "Try the demo with Option + N",
       hint: "or press the pill",
       speaking: "Speaking",
       transcribing: "Transcribing",
@@ -47,13 +47,13 @@ export const siteCopy = {
     agentSetupPrompt: `${repositoryUrl}\nRead this repository's README and set up the speech model for the installed app “${appName}”`,
     copySetupPrompt: "Copy setup request",
     setupPromptCopied: "Copied",
-    setupPromptCopyFailed: "Couldn’t copy. See the setup guide.",
-    guideLabel: "Setup guide",
+    setupPromptCopyFailed: "Couldn’t copy. See the user guide.",
+    guideLabel: "User guide ↗",
   },
   ja: {
     meta: {
       title: appName,
-      description: "Option + V かピルを押して話すと、いま使っているMacのアプリに文字が入ります。",
+      description: "Option + N かピルを押して話すと、いま使っているMacのアプリに文字が入ります。",
       imageAlt: `${appName} Macに、口を。ローズ色のピルが口のように開いています。`,
     },
     skip: "本文へ移動",
@@ -65,7 +65,7 @@ export const siteCopy = {
     heroMeta: requirements,
     demo: {
       pill: "ピルを押してデモを試す",
-      shortcut: "Option + V でデモを試す",
+      shortcut: "Option + N でデモを試す",
       hint: "またはピルを押す",
       speaking: "話しています",
       transcribing: "文字にしています",
@@ -90,7 +90,7 @@ export const siteCopy = {
     agentSetupPrompt: `${repositoryUrl}\nこのリポジトリのREADMEを読んで、インストール済みの「${appName}」の音声モデルをセットアップして。`,
     copySetupPrompt: "設定依頼文をコピー",
     setupPromptCopied: "コピーしました",
-    setupPromptCopyFailed: "コピーできませんでした。設定手順をご確認ください。",
-    guideLabel: "設定手順",
+    setupPromptCopyFailed: "コピーできませんでした。「使い方」をご確認ください。",
+    guideLabel: "使い方 ↗",
   },
 } as const;

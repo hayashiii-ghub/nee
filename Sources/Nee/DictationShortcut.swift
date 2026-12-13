@@ -7,7 +7,7 @@ final class DictationShortcut: ObservableObject {
     @Published private(set) var isEditing = false
     @Published private(set) var error: String?
 
-    private let storageKey = "dictationShortcut"
+    private let storageKey = "dictationShortcut.v2"
     private let defaults: UserDefaults
     private let onDown: () -> Void
     private let onUp: () -> Void
@@ -17,8 +17,11 @@ final class DictationShortcut: ObservableObject {
         self.defaults = defaults
         self.onDown = onDown
         self.onUp = onUp
-        if let data = defaults.data(forKey: storageKey),
+        // An explicit choice of Option-V after the upgrade must survive the next launch.
+        let current = defaults.data(forKey: storageKey)
+        if let data = current ?? defaults.data(forKey: "dictationShortcut"),
            let saved = try? JSONDecoder().decode(ShortcutBinding.self, from: data),
+           current != nil || saved != .previousStandard,
            saved.validationMessage == nil {
             binding = saved
         } else {

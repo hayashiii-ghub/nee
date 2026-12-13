@@ -1,3 +1,4 @@
+import AppKit
 import AVFoundation
 import Carbon.HIToolbox
 import XCTest
@@ -47,6 +48,56 @@ final class DashboardTests: XCTestCase {
         let transcribing = summary(.transcribing, engine: .unavailable)
         XCTAssertEqual(transcribing.title, "Transcribing…")
         XCTAssertNil(transcribing.action)
+    }
+
+    @MainActor
+    func testMenuBarStartsVisibleAndRemembersBothChoices() throws {
+        let suite = "NeeMenuBarTests.\(UUID().uuidString)"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let preference = MenuBarPreference(defaults: defaults)
+        XCTAssertTrue(preference.isVisible)
+        XCTAssertNil(defaults.object(forKey: "showInMenuBar"))
+
+        preference.isVisible = false
+        let reopened = MenuBarPreference(defaults: defaults)
+        XCTAssertFalse(reopened.isVisible)
+        reopened.isVisible = true
+        XCTAssertTrue(MenuBarPreference(defaults: defaults).isVisible)
+    }
+
+    @MainActor
+    func testOnlySecondaryAndControlClicksOpenTheStatusMenu() throws {
+        func click(_ type: NSEvent.EventType, _ flags: NSEvent.ModifierFlags = []) throws -> NSEvent {
+            try XCTUnwrap(NSEvent.mouseEvent(with: type, location: .zero, modifierFlags: flags,
+                                            timestamp: 0, windowNumber: 0, context: nil,
+                                            eventNumber: 1, clickCount: 1, pressure: 1))
+        }
+        XCTAssertFalse(StatusMenu.isMenuClick(nil))
+        XCTAssertFalse(StatusMenu.isMenuClick(try click(.leftMouseUp)))
+        XCTAssertFalse(StatusMenu.isMenuClick(try click(.leftMouseUp, .option)))
+        XCTAssertTrue(StatusMenu.isMenuClick(try click(.rightMouseUp)))
+        XCTAssertTrue(StatusMenu.isMenuClick(try click(.leftMouseUp, .control)))
+    }
+
+    @MainActor
+    func testShortcutUpgradesOnlyTheOldDefaultAndAllowsRebindingIt() throws {
+        let suite = "NeeShortcutTests.\(UUID().uuidString)"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        func load() -> ShortcutBinding {
+            DictationShortcut(defaults: defaults, onDown: {}, onUp: {}).binding
+        }
+        let optionN = ShortcutBinding(keyCode: UInt32(kVK_ANSI_N), modifiers: UInt32(optionKey))
+        let optionV = ShortcutBinding(keyCode: UInt32(kVK_ANSI_V), modifiers: UInt32(optionKey))
+        let custom = ShortcutBinding(keyCode: UInt32(kVK_Space), modifiers: UInt32(controlKey | cmdKey))
+        XCTAssertEqual(load(), optionN)
+        defaults.set(try JSONEncoder().encode(custom), forKey: "dictationShortcut")
+        XCTAssertEqual(load(), custom)
+        defaults.set(try JSONEncoder().encode(optionV), forKey: "dictationShortcut")
+        XCTAssertEqual(load(), optionN)
+        defaults.set(try JSONEncoder().encode(optionV), forKey: "dictationShortcut.v2")
+        XCTAssertEqual(load(), optionV)
     }
 
     func testMultiwordKeyRemainsOneKeycap() {
