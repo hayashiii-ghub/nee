@@ -29,8 +29,8 @@ function renderDemo(language: SiteLanguage, tint: string): string {
       ${mouth}
     </button>
     <div class="swatches" role="radiogroup" aria-label="${escapeHtml(demo.colorLabel)}">${swatches.join("")}</div>
-    <button class="demoPrompt" type="button" data-action="shortcut" aria-keyshortcuts="Alt+V" aria-label="${escapeHtml(demo.shortcut)}">
-      <kbd><span>⌥</span> option</kbd><kbd>V</kbd>
+    <button class="demoPrompt" type="button" data-action="shortcut" aria-keyshortcuts="Alt+N" aria-label="${escapeHtml(demo.shortcut)}">
+      <kbd><span>⌥</span> option</kbd><kbd>N</kbd>
       <span class="demoHint">${escapeHtml(demo.hint)}</span>
     </button>
   </div>`;
@@ -86,7 +86,7 @@ export function renderPage(language: SiteLanguage, tint = "rose"): string {
     `<footer class="footer">
       <a class="brand" href="#"><img src="/nee/nee-wordmark.svg" alt="${escapeHtml(copy.home)}" width="36" height="24"></a>
       <a href="${repositoryUrl}">GitHub</a>
-      <a href="${repositoryUrl}#readme">${escapeHtml(copy.guideLabel)}</a>
+      <a href="${repositoryUrl}#セットアップ">${escapeHtml(copy.guideLabel)}</a>
     </footer>`,
     "</div>",
   ].join("");

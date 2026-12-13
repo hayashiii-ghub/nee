@@ -96,16 +96,16 @@ for (const language of ["en", "ja"] as const) {
     );
   });
 
-  test(`offers the pill and Option + V in the ${language} hero`, () => {
+  test(`offers the pill and Option + N in the ${language} hero`, () => {
     const html = renderPage(language);
     const { demo } = siteCopy[language];
     const hero = html.slice(html.indexOf('<section class="hero"'), html.indexOf("</section>"));
     assert.equal((hero.match(/class="voiceDemo"/g) ?? []).length, 1);
     assert.ok(hero.includes(`data-action="demo" aria-label="${escapeHtml(demo.pill)}"`));
-    assert.ok(hero.includes('data-action="shortcut" aria-keyshortcuts="Alt+V"'));
+    assert.ok(hero.includes('data-action="shortcut" aria-keyshortcuts="Alt+N"'));
     assert.ok(hero.includes(escapeHtml(demo.shortcut)));
     assert.ok(hero.includes(escapeHtml(demo.hint)));
-    assert.match(hero, /<kbd>.*⌥.*option<\/kbd><kbd>V<\/kbd>/);
+    assert.match(hero, /<kbd>.*⌥.*option<\/kbd><kbd>N<\/kbd>/);
     assert.ok(!hero.includes(escapeHtml(demo.sample)));
     assert.doesNotMatch(hero, /heroSubtitle|demo-privacy|demoPrivacy/);
     assert.ok(hero.includes('<p class="demoText" role="status"></p>'));
@@ -120,7 +120,7 @@ for (const language of ["en", "ja"] as const) {
       [copy.installTitle, copy.modelTitle],
     );
     assert.equal((setup.match(/<li>/g) ?? []).length, 2);
-    assert.doesNotMatch(setup, /Option \+ V|id="how"|local-title/);
+    assert.doesNotMatch(setup, /Option \+ N|id="how"|local-title/);
     assert.ok(html.includes('href="#install"') && html.includes('id="install"'));
     assert.ok(html.includes("macOS 26+ · Apple Silicon"));
     assert.match(html, /Cohere Transcribe 2.*2\.3\s?GB/);
@@ -140,10 +140,10 @@ for (const language of ["en", "ja"] as const) {
       Array.from(footer.matchAll(/<a href="([^"]+)">([^<]+)<\/a>/g), (match) => match.slice(1)),
       [
         [repo, "GitHub"],
-        [`${repo}#readme`, escapeHtml(siteCopy[language].guideLabel)],
+        [`${repo}#セットアップ`, escapeHtml(siteCopy[language].guideLabel)],
       ],
     );
-    assert.equal((html.match(/#readme"/g) ?? []).length, 1);
+    assert.equal((html.match(/#セットアップ"/g) ?? []).length, 1);
   });
 
   test(`renders one selected pill color in the ${language} demo`, () => {

@@ -122,6 +122,10 @@ final class Pill {
         }
     }
 
+    func setContextMenu(_ menu: NSMenu) {
+        panel.contentView?.menu = menu
+    }
+
     func show(_ phase: PillPhase, note: String? = nil) {
         model.statusNote = note
         if phase == .recording {
@@ -185,10 +189,22 @@ private final class PillContainerView: NSView {
     var onPress: () -> Void = {}
     var onRelease: () -> Void = {}
     var onHover: (Bool) -> Void = { _ in }
+    private var isPressed = false
 
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
-    override func mouseDown(with event: NSEvent) { onPress() }
-    override func mouseUp(with event: NSEvent) { onRelease() }
+    override func mouseDown(with event: NSEvent) {
+        if event.modifierFlags.contains(.control), let menu {
+            NSMenu.popUpContextMenu(menu, with: event, for: self)
+            return
+        }
+        isPressed = true
+        onPress()
+    }
+    override func mouseUp(with event: NSEvent) {
+        guard isPressed else { return }
+        isPressed = false
+        onRelease()
+    }
     override func mouseEntered(with event: NSEvent) { onHover(true) }
     override func mouseExited(with event: NSEvent) { onHover(false) }
 

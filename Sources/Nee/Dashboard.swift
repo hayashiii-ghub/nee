@@ -7,6 +7,7 @@ struct DashboardView: View {
     let model: PillModel
     let engine: Engine
     let shortcut: DictationShortcut
+    let menuBar: MenuBarPreference
     let updates: AppUpdateController
     let onClose: () -> Void
 
@@ -24,7 +25,7 @@ struct DashboardView: View {
                 canPaste: AXIsProcessTrusted()
             )
             DashboardPanel(model: model, status: status, statusNote: statusNote,
-                           shortcut: shortcut, updates: updates, onClose: onClose)
+                           shortcut: shortcut, menuBar: menuBar, updates: updates, onClose: onClose)
         }
         .task {
             while !Task.isCancelled {
@@ -59,18 +60,12 @@ struct DashboardPanel: View {
     let status: DictationStatus
     let statusNote: String?
     @ObservedObject var shortcut: DictationShortcut
-    @ObservedObject var updates: AppUpdateController
+    @ObservedObject var menuBar: MenuBarPreference
+    let updates: AppUpdateController
     let onClose: () -> Void
 
     private enum Details { case status, updates }
     @State private var expanded: Details?
-    @State private var opensAtLogin = LaunchAtLogin.isEnabled
-    @State private var loginError: String?
-
-    private var version: String? {
-        Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String
-    }
-
     private let microphoneSettingsURL =
         URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Microphone")!
 
@@ -83,26 +78,14 @@ struct DashboardPanel: View {
             VStack(spacing: 13) {
                 statusSection
                 dictationSettings
-                generalSettings
+                SystemSettingsSection(updates: updates, showsUpdates: $expanded.disclosure(.updates), isBusy: false)
+                SettingsActions(appName: NeeApplication.displayName, helpURL: NeeApplication.helpURL, isBusy: false)
             }
             .font(.system(size: 14))
             .padding([.horizontal, .bottom], 4)
             .padding(.top, 6)
         } footer: {
-            // A zero-height footer lets the panel shrink again when Sparkle finishes.
-            VStack(spacing: 0) {
-                switch updates.status {
-                case .idle:
-                    EmptyView()
-                case let .message(text, isError):
-                    SettingsNote(text, isWarning: isError)
-                default:
-                    SettingsFooter(updates: updates, helpURL: NeeApplication.helpURL)
-                }
-            }
-        }
-        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
-            opensAtLogin = LaunchAtLogin.isEnabled
+            SettingsFooter(updates: updates)
         }
     }
 
@@ -110,7 +93,7 @@ struct DashboardPanel: View {
         let summary = status.summary
         return SettingsSection {
             HStack(spacing: 8) {
-                disclosure(.status) {
+                statusDisclosure {
                     PillView(model: model)
                         .frame(width: Pill.restingSize.width + 2 * Pill.margin,
                                height: Pill.restingSize.height + 2 * Pill.margin)
@@ -175,97 +158,44 @@ struct DashboardPanel: View {
     private var dictationSettings: some View {
         SettingsSection {
             SettingsRow("Dictation shortcut") {
-                if shortcut.binding != .standard {
-                    Button("Reset") { shortcut.apply(.standard) }
-                        .buttonStyle(.link)
-                        .controlSize(.small)
-                        .accessibilityLabel("Restore Default Shortcut")
-                }
                 ShortcutRecorder(shortcut: shortcut)
             }
             .frame(minHeight: 46)
             .disabled(status.phase != .idle)
+            if shortcut.binding != .standard {
+                let binding = ShortcutBinding.standard
+                ShortcutResetButton(shortcut: binding.modifierSymbols + binding.keyName,
+                                    spokenShortcut: binding.accessibilityString) {
+                    shortcut.apply(.standard)
+                }
+                .disabled(status.phase != .idle)
+            }
             if let error = shortcut.error {
                 SettingsNote(error, isWarning: true)
             }
             SettingsRow("Pill color") { PillTintControl() }
                 .frame(minHeight: 46)
-        }
-    }
-
-    private var generalSettings: some View {
-        SettingsSection {
-            SettingsToggle("Open at login", isOn: Binding(
-                get: { opensAtLogin },
-                set: { enabled in
-                    do {
-                        try LaunchAtLogin.setEnabled(enabled)
-                        loginError = nil
-                    } catch {
-                        loginError = error.localizedDescription
-                    }
-                    opensAtLogin = LaunchAtLogin.isEnabled
-                }
-            ))
-            .frame(minHeight: 46)
-            if let loginError {
-                SettingsNote(loginError, isWarning: true)
-            }
-            if updates.isConfigured {
-                disclosure(.updates, value: updateSummary) {
-                    Text("Updates")
-                    if let version {
-                        Text(version)
-                            .font(.system(size: 12).monospacedDigit())
-                            .foregroundStyle(.secondary)
-                            .accessibilityLabel("Version \(version)")
-                    }
-                }
-                .padding(.horizontal, 12)
-                if expanded == .updates {
-                    SettingsToggle("Check for updates automatically", isOn: $updates.checksAutomatically)
-                    if updates.checksAutomatically {
-                        SettingsToggle("Install updates automatically", isOn: $updates.installsAutomatically)
-                            .help("Downloads in the background and installs when you quit.")
-                    }
-                    Button("Check for Updates…", action: updates.checkForUpdates)
-                        .disabled(!updates.canCheckForUpdates)
-                        .buttonStyle(.link)
-                        .settingsCell()
-                }
-            } else if let version {
-                SettingsRow("Version") {
-                    Text(version).monospacedDigit().foregroundStyle(.secondary)
-                }
+            SettingsToggle("Show in menu bar",
+                           detail: menuBar.isVisible ? nil : "Right-click the pill to open Settings.",
+                           isOn: $menuBar.isVisible)
                 .frame(minHeight: 46)
-            }
         }
     }
 
-    private var updateSummary: String {
-        if !updates.checksAutomatically { return "Manual" }
-        return updates.installsAutomatically ? "Automatic" : "Check only"
-    }
-
-    private func disclosure<Label: View>(
-        _ section: Details, value: String? = nil, @ViewBuilder label: () -> Label
-    ) -> some View {
-        let isExpanded = expanded == section
+    private func statusDisclosure<Label: View>(@ViewBuilder label: () -> Label) -> some View {
+        let isExpanded = expanded == .status
         return Button {
-            expanded = isExpanded ? nil : section
+            expanded = isExpanded ? nil : .status
         } label: {
             HStack(spacing: 8) {
                 label()
                 Spacer(minLength: 0)
-                if let value {
-                    Text(value).font(SettingsStyle.body).foregroundStyle(.secondary)
-                }
                 Image(systemName: isExpanded ? "chevron.down" : "chevron.right")
                     .font(SettingsStyle.statusSymbol)
                     .foregroundStyle(.secondary)
                     .accessibilityHidden(true)
             }
-            .frame(minHeight: section == .status ? 56 : 46)
+            .frame(minHeight: 56)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
