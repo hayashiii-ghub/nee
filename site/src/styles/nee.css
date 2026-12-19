@@ -172,7 +172,7 @@
   padding: 68px 0 76px;
   position: relative;
 }
-.hero h1,
+.heroIntro,
 .heroDownload {
   grid-column: 1;
   z-index: 1;
@@ -181,8 +181,18 @@
   align-self: start;
   padding-bottom: 2px;
 }
-.hero h1 {
+.heroIntro {
   align-self: end;
+  min-width: 0;
+}
+.lead {
+  font-size: clamp(16px, 1.35vw, 19px);
+  line-height: 1.8;
+  color: #c7c2be;
+  margin: 18px 0 0;
+  text-wrap: pretty;
+}
+.hero h1 {
   min-width: 0;
   margin: 0;
   font-size: clamp(68px, 7.8vw, 108px);
@@ -347,7 +357,7 @@
     min-height: auto;
     padding: 56px 0 50px;
   }
-  .hero h1,
+  .heroIntro,
   .heroDownload {
     text-align: center;
     align-self: center;
@@ -358,6 +368,14 @@
   .page:lang(ja) .hero h1 {
     font-size: clamp(32px, 9.5vw, 50px);
     margin-inline-end: -0.5em;
+  }
+  .lead {
+    font-size: clamp(14px, 3.9vw, 17px);
+    margin-top: 12px;
+    text-wrap: balance;
+  }
+  .voiceDemo {
+    margin-top: 16px;
   }
   .setup {
     padding-block: 44px;

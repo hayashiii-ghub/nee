@@ -43,19 +43,18 @@ function startDemo(source?: number | "shortcut") {
     return;
   }
   showDemo("speaking");
-  if (source === undefined) playSample();
+  if (source === undefined) promptToFinish();
   else press = { source, start: performance.now() };
 }
 
-function playSample() {
-  const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-  demoTimer = window.setTimeout(() => showDemo("transcribing"), reduced ? 600 : 1960);
+function promptToFinish() {
+  document.querySelector(".voiceDemo .demoText")!.textContent = siteCopy[language].demo.stop;
 }
 
 function releaseDemo(source: number | "shortcut") {
   if (press?.source !== source) return;
-  // Match Dictation.tapThreshold. A single tap also finishes the sample on its own.
-  if (performance.now() - press.start < 350) playSample();
+  // Match Dictation.tapThreshold so a tap stays latched until the next press.
+  if (performance.now() - press.start < 350) promptToFinish();
   else showDemo("transcribing");
   press = undefined;
 }

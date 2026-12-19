@@ -188,7 +188,7 @@
 }
 .voiceDemo[data-state="speaking"] .lips,
 .voiceDemo[data-state="transcribing"] .lips {
-  transform: scale(1.09);
+  transform: scale(1.2);
   aspect-ratio: 48/15;
 }
 .voiceDemo[data-state="speaking"] .gap {
@@ -305,7 +305,8 @@
 }
 @media (hover: hover) {
   .voiceDemo:is([data-state="rest"], [data-state="done"]) button:hover .lips {
-    transform: scale(1.05);
+    transform: scale(1.2);
+    aspect-ratio: 48/15;
   }
   .voiceDemo:is([data-state="rest"], [data-state="done"]) button:hover .gap {
     height: 29%;

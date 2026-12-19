@@ -71,7 +71,8 @@ export function renderPage(language: SiteLanguage, tint = "rose"): string {
     `<button class="languageButton" type="button" lang="en" aria-label="English" aria-pressed="${language === "en" ? "true" : "false"}" data-action="language" data-language="en">EN</button>`,
     "</div></nav>",
     '<main id="content"><section class="hero" id="top" aria-labelledby="nee-title">',
-    `<h1 id="nee-title">${escapeHtml(copy.heroTitle)}</h1>`,
+    `<div class="heroIntro"><h1 id="nee-title">${escapeHtml(copy.heroTitle)}</h1>
+       <p class="lead">${copy.lead.map(escapeHtml).join("<br>")}</p></div>`,
     renderDemo(language, tint),
     `<div class="heroDownload">
       <a class="button" href="#install">

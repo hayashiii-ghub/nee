@@ -71,6 +71,7 @@ for (const language of ["en", "ja"] as const) {
     assert.equal((html.match(/<main\b/g) ?? []).length, 1);
     for (const text of [
       copy.heroTitle,
+      ...copy.lead,
       copy.heroMeta,
       copy.installTitle,
       copy.modelTitle,
@@ -123,6 +124,7 @@ for (const language of ["en", "ja"] as const) {
     assert.doesNotMatch(setup, /Option \+ N|id="how"|local-title/);
     assert.ok(html.includes('href="#install"') && html.includes('id="install"'));
     assert.ok(html.includes("macOS 26+ · Apple Silicon"));
+    assert.ok(setup.includes("Status"));
     assert.ok(setup.includes("CrispASR") && setup.includes("GGUF"));
     assert.match(setup, /Cohere Transcribe 2[^<]*2\.3\s?GB/);
     assert.match(setup, /Cohere Transcribe 2 Nano[^<]*0\.5\s?GB/);
