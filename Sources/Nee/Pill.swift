@@ -237,10 +237,11 @@ struct PillView: View {
                 .fill(.clear)
                 .glassEffect(.regular, in: Capsule())
                 .overlay { Capsule().fill(PillTint.surface(tint)) }
+                .overlay { Capsule().strokeBorder(PillTint.rim, lineWidth: 0.6) }
                 .overlay {
                     Capsule()
                         .fill(PillTint.mouthColor(tint))
-                        .overlay { Capsule().stroke(.white.opacity(0.18), lineWidth: 0.4) }
+                        .overlay { Capsule().stroke(PillTint.mouthEdge, lineWidth: 0.5) }
                         .overlay {
                             if model.phase == .transcribing {
                                 TranscriptionDots(diameter: size.height * 0.157, reduceMotion: reduceMotion)

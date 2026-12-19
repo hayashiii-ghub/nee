@@ -16,6 +16,8 @@ struct DictationStatus {
         var action: Action? = nil
     }
 
+    var canDictate: Bool { engine == .ready && microphone == .authorized }
+
     var summary: Summary {
         switch phase {
         case .recording:
@@ -41,7 +43,7 @@ struct DictationStatus {
         }
         switch microphone {
         case .notDetermined:
-            return Summary(title: "Waiting for permission", detail: "Allow microphone access when asked.")
+            return Summary(title: "Microphone access needed", detail: "Choose Allow… in Status.")
         case .restricted:
             return Summary(title: "Microphone restricted", detail: "This Mac restricts microphone access.")
         case .denied:

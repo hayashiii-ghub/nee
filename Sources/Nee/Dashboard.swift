@@ -9,6 +9,7 @@ struct DashboardView: View {
     let shortcut: DictationShortcut
     let menuBar: MenuBarPreference
     let updates: AppUpdateController
+    let navigation: SettingsNavigation<DashboardPanel.Details>
     let onClose: () -> Void
 
     // Only the pill preview needs the model's 20 loudness readings per second.
@@ -25,7 +26,8 @@ struct DashboardView: View {
                 canPaste: AXIsProcessTrusted()
             )
             DashboardPanel(model: model, status: status, statusNote: statusNote,
-                           shortcut: shortcut, menuBar: menuBar, updates: updates, onClose: onClose)
+                           shortcut: shortcut, menuBar: menuBar, updates: updates,
+                           navigation: navigation, onClose: onClose)
         }
         .task {
             while !Task.isCancelled {
@@ -42,14 +44,14 @@ private struct NeeWordmark: View {
     let image: Image
 
     var body: some View {
-        HStack(spacing: 0.5) {
+        HStack(spacing: 0.7) {
             image.renderingMode(.template)
                 .resizable().scaledToFit()
-                .frame(width: 34, height: 34)
+                .frame(width: 45, height: 30)
             Circle()
                 .fill(Color(red: 0.83, green: 0.42, blue: 0.47))
-                .frame(width: 3.4, height: 3.4)
-                .offset(y: 2.55)
+                .frame(width: 4.5, height: 4.5)
+                .offset(y: 3.4)
         }
     }
 }
@@ -61,85 +63,133 @@ struct DashboardPanel: View {
     let statusNote: String?
     @ObservedObject var shortcut: DictationShortcut
     @ObservedObject var menuBar: MenuBarPreference
-    let updates: AppUpdateController
+    @ObservedObject var updates: AppUpdateController
+    @ObservedObject var navigation: SettingsNavigation<Details>
     let onClose: () -> Void
 
-    private enum Details { case status, updates }
-    @State private var expanded: Details?
+    enum Details: String, CaseIterable {
+        case status = "Status"
+        case shortcut = "Dictation shortcut"
+        case color = "Pill color"
+        case about = "About nee."
+    }
+
     private let microphoneSettingsURL =
         URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Microphone")!
 
-    private static let wordmark = Bundle.main.url(forResource: "nee-wordmark", withExtension: "svg")
+    private static let image = Bundle.main.url(forResource: "nee-wordmark", withExtension: "svg")
         .flatMap { NSImage(contentsOf: $0) }
-        .map { NeeWordmark(image: Image(nsImage: $0)) }
 
-    var body: some View {
-        PanelChrome(title: NeeApplication.displayName, titleIcon: Self.wordmark, onClose: onClose) {
-            VStack(spacing: 13) {
-                statusSection
-                dictationSettings
-                SystemSettingsSection(updates: updates, showsUpdates: $expanded.disclosure(.updates), isBusy: false)
-                SettingsActions(appName: NeeApplication.displayName, helpURL: NeeApplication.helpURL, isBusy: false)
-            }
-            .font(.system(size: 14))
-            .padding([.horizontal, .bottom], 4)
-            .padding(.top, 6)
-        } footer: {
-            SettingsFooter(updates: updates)
+    @ViewBuilder private var wordmark: some View {
+        if let image = Self.image {
+            NeeWordmark(image: Image(nsImage: image))
+        } else {
+            Text(NeeApplication.displayName).font(SettingsStyle.title)
         }
     }
 
-    private var statusSection: some View {
-        let summary = status.summary
-        return SettingsSection {
-            HStack(spacing: 8) {
-                statusDisclosure {
-                    PillView(model: model)
-                        .frame(width: Pill.restingSize.width + 2 * Pill.margin,
-                               height: Pill.restingSize.height + 2 * Pill.margin)
-                        .accessibilityHidden(true)
-                    VStack(alignment: .leading, spacing: 3) {
-                        Text(summary.title).fontWeight(.semibold)
-                        Text(summary.detail)
-                            .font(.system(size: 12))
-                            .foregroundStyle(.secondary)
-                    }
-                    .fixedSize(horizontal: false, vertical: true)
+    var body: some View {
+        SettingsWorkspace(
+            appName: NeeApplication.displayName, helpURL: NeeApplication.helpURL, pages: Details.allCases,
+            selected: $navigation.page,
+            accent: SettingsStyle.adaptive(light: 0xA95660, dark: 0xF298A6), onClose: onClose
+        ) {
+            wordmark
+        } basics: {
+            PreferenceGroup {
+                PreferenceSwitch("Show in menu bar",
+                                 detail: menuBar.isVisible ? nil : "Right-click the pill to open Settings.",
+                                 isOn: $menuBar.isVisible)
+                LoginPreference()
+            }
+        } value: { page in
+            switch page {
+            case .status:
+                if status.phase == .idle && (status.engine == .modelMissing || status.microphone == .notDetermined) {
+                    Text("Set Up").foregroundStyle(.tint)
+                } else {
+                    Text(status.summary.title)
                 }
-                if let action = summary.action, expanded != .status {
-                    statusAction(action).buttonStyle(.borderedProminent)
+            case .shortcut: Text(shortcut.binding.displayString).accessibilityLabel(shortcut.binding.accessibilityString)
+            case .color: pillPreview
+            case .about: AboutVersion(updates: updates)
+            }
+        } actions: { _ in
+            EmptyView()
+        } detail: { page in
+            switch page {
+            case .status: statusSection
+            case .shortcut: dictationSettings
+            case .color:
+                PreferenceGroup {
+                    PreferenceRow("Preview") { pillPreview }
+                    PillTintControl().frame(maxWidth: .infinity).padding(.vertical, 9)
+                }
+            case .about:
+                AppAbout(updates: updates, helpURL: NeeApplication.helpURL,
+                         releasesURL: URL(string: "https://github.com/hayashiii-ghub/nee/releases")!) {
+                    wordmark
                 }
             }
-            .settingsCell()
-            .frame(minHeight: 68)
-            if expanded == .status {
-                SettingsRow("Microphone") {
-                    if status.microphone == .denied {
-                        statusAction(.microphone)
-                    } else {
-                        Text(status.microphoneLabel).foregroundStyle(.secondary)
-                    }
+        }
+    }
+
+    private var pillPreview: some View {
+        PillView(model: model)
+            .frame(width: Pill.restingSize.width + 2 * Pill.margin, height: Pill.restingSize.height + 2 * Pill.margin)
+            .accessibilityHidden(true)
+    }
+
+    @ViewBuilder private var statusSection: some View {
+        if status.phase == .idle {
+            SetupIntro(title: status.canDictate ? "Ready to dictate" : "Dictate on this Mac",
+                       detail: status.canDictate
+                         ? "Hold \(shortcut.binding.displayString) to talk, or tap to start and stop."
+                         : "Speech stays on this Mac. Set up a speech model and allow microphone access.")
+        } else {
+            PreferenceRow(status.summary.title, detail: status.summary.detail) { pillPreview }
+        }
+        PreferenceGroup {
+            switch status.engine {
+            case .modelMissing, .unavailable, .stopped:
+                PreferenceRow("Speech model", detail: status.engine?.rawValue, isWarning: true) {
+                    statusAction(.setup)
                 }
-                SettingsRow("Pasting") {
-                    if status.canPaste {
-                        Text("Allowed").foregroundStyle(.secondary)
-                    } else {
-                        statusAction(.pasting)
-                    }
-                }
-                switch status.engine {
-                case .modelMissing, .unavailable, .stopped:
-                    SettingsRow("Speech engine", detail: status.engine?.rawValue, isWarning: true) {
-                        statusAction(.setup)
-                    }
-                default:
-                    SettingsRow("Speech engine") {
-                        Text(status.engine?.rawValue ?? "Checking…").foregroundStyle(.secondary)
-                    }
+            default:
+                PreferenceRow("Speech model") {
+                    Text(status.engine?.rawValue ?? "Checking…").foregroundStyle(.secondary)
                 }
             }
-            if status.phase == .idle, let statusNote, expanded == .status || summary.action == nil {
-                SettingsNote(statusNote)
+            PreferenceRow("Microphone") {
+                switch status.microphone {
+                case .notDetermined:
+                    Button("Allow…") { AVCaptureDevice.requestAccess(for: .audio) { _ in } }
+                case .denied: statusAction(.microphone)
+                default: Text(status.microphoneLabel).foregroundStyle(.secondary)
+                }
+            }
+        }
+        .buttonStyle(.link)
+        PreferenceGroup("Optional") {
+            PreferenceRow("Auto-paste", detail: status.canPaste ? nil : "You can paste with ⌘V.") {
+                if status.canPaste {
+                    Text("Allowed").foregroundStyle(.secondary)
+                } else {
+                    statusAction(.pasting).buttonStyle(.link)
+                }
+            }
+        }
+        if status.phase == .idle {
+            if let statusNote, status.canDictate { SettingsNote(statusNote) }
+            Spacer(minLength: 0)
+            if status.canDictate {
+                SetupFooter(dismiss: { navigation.page = nil })
+            } else {
+                HStack {
+                    Spacer()
+                    Button("Not Now") { navigation.page = nil }.buttonStyle(SettingsActionButton())
+                }
+                .padding(.horizontal, 6)
             }
         }
     }
@@ -156,8 +206,8 @@ struct DashboardPanel: View {
     }
 
     private var dictationSettings: some View {
-        SettingsSection {
-            SettingsRow("Dictation shortcut") {
+        PreferenceGroup {
+            PreferenceRow("Dictation shortcut", detail: "Hold to talk, or tap to start and stop.") {
                 ShortcutRecorder(shortcut: shortcut)
             }
             .frame(minHeight: 46)
@@ -173,32 +223,6 @@ struct DashboardPanel: View {
             if let error = shortcut.error {
                 SettingsNote(error, isWarning: true)
             }
-            SettingsRow("Pill color") { PillTintControl() }
-                .frame(minHeight: 46)
-            SettingsToggle("Show in menu bar",
-                           detail: menuBar.isVisible ? nil : "Right-click the pill to open Settings.",
-                           isOn: $menuBar.isVisible)
-                .frame(minHeight: 46)
         }
-    }
-
-    private func statusDisclosure<Label: View>(@ViewBuilder label: () -> Label) -> some View {
-        let isExpanded = expanded == .status
-        return Button {
-            expanded = isExpanded ? nil : .status
-        } label: {
-            HStack(spacing: 8) {
-                label()
-                Spacer(minLength: 0)
-                Image(systemName: isExpanded ? "chevron.down" : "chevron.right")
-                    .font(SettingsStyle.statusSymbol)
-                    .foregroundStyle(.secondary)
-                    .accessibilityHidden(true)
-            }
-            .frame(minHeight: 56)
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .accessibilityValue(isExpanded ? "Expanded" : "Collapsed")
     }
 }

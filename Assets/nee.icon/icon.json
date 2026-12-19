@@ -17,6 +17,7 @@
       "layers": [
         {
           "image-name": "01-nee.svg",
+          "glass": true,
           "opacity": 1,
           "name": "01-nee"
         }
