@@ -111,6 +111,10 @@ final class DashboardTests: XCTestCase {
         XCTAssertEqual(shortcut.modifierSymbols, "⌥⌘")
         XCTAssertEqual(shortcut.keyName, "Forward Delete")
         XCTAssertEqual(shortcut.displayString, "⌥⌘ Forward Delete")
+        XCTAssertEqual(shortcut.keycaps, ["⌥", "⌘", "Forward Delete"])
         XCTAssertEqual(shortcut.accessibilityString, "Option Command Forward Delete")
+        let tab = ShortcutBinding(keyCode: UInt32(kVK_Tab), modifiers: UInt32(optionKey))
+        XCTAssertEqual(tab.keycaps, ["⌥", "⇥"])
+        XCTAssertEqual(tab.accessibilityString, "Option Tab")
     }
 }

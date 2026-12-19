@@ -69,7 +69,7 @@ struct DashboardPanel: View {
 
     enum Details: String, CaseIterable {
         case status = "Status"
-        case shortcut = "Dictation shortcut"
+        case shortcut = "Shortcuts"
         case color = "Pill color"
         case about = "About nee."
     }
@@ -97,9 +97,7 @@ struct DashboardPanel: View {
             wordmark
         } basics: {
             PreferenceGroup {
-                PreferenceSwitch("Show in menu bar",
-                                 detail: menuBar.isVisible ? nil : "Right-click the pill to open Settings.",
-                                 isOn: $menuBar.isVisible)
+                PreferenceSwitch(menuBar: $menuBar.isVisible, hiddenHint: "Right-click the pill to open Settings.")
                 LoginPreference()
             }
         } value: { page in
@@ -208,14 +206,14 @@ struct DashboardPanel: View {
     private var dictationSettings: some View {
         PreferenceGroup {
             PreferenceRow("Dictation shortcut", detail: "Hold to talk, or tap to start and stop.") {
-                ShortcutRecorder(shortcut: shortcut)
+                ShortcutRecorder(binding: shortcut.binding, isRecording: shortcut.isEditing, actionName: "Dictation",
+                                 onBegin: shortcut.beginEditing, onCancel: shortcut.cancelEditing, onRecord: shortcut.apply)
             }
             .frame(minHeight: 46)
             .disabled(status.phase != .idle)
             if shortcut.binding != .standard {
                 let binding = ShortcutBinding.standard
-                ShortcutResetButton(shortcut: binding.modifierSymbols + binding.keyName,
-                                    spokenShortcut: binding.accessibilityString) {
+                ShortcutResetButton(shortcut: binding.keycaps.joined(), spokenShortcut: binding.accessibilityString) {
                     shortcut.apply(.standard)
                 }
                 .disabled(status.phase != .idle)

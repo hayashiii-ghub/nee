@@ -6,6 +6,43 @@ import Testing
 
 @MainActor
 struct SettingsWindowTests {
+    @Test func editingShortcutCancelsOnSecondClickOrFocusLoss() throws {
+        guard ProcessInfo.processInfo.environment["SETTINGS_TEST_RENDER"] != nil else { return }
+        _ = NSApplication.shared
+        let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 315, height: 72),
+                              styleMask: .titled, backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        defer { window.close() }
+        let key = ShortcutBinding.standard
+        var editing = false
+        var cancellations = 0
+        func content() -> some View {
+            ShortcutRecorder(binding: key, isRecording: editing, actionName: "Dictation",
+                             onBegin: { editing = true },
+                             onCancel: { editing = false; cancellations += 1 },
+                             onRecord: { _ in Issue.record("Unexpected shortcut change") })
+        }
+        let host = NSHostingView(rootView: content())
+        window.contentView = host
+        host.layoutSubtreeIfNeeded()
+        func recorder(in view: NSView) -> ShortcutRecorderButton? {
+            if let button = view as? ShortcutRecorderButton { return button }
+            return view.subviews.lazy.compactMap { recorder(in: $0) }.first
+        }
+        let button = try #require(recorder(in: host))
+        button.performClick(nil)
+        #expect(window.firstResponder === button && editing)
+        host.rootView = content()
+        host.layoutSubtreeIfNeeded()
+        #expect(button.toolTip == "Press a shortcut or Esc to cancel.")
+        button.performClick(nil)
+        #expect(!editing && cancellations == 1)
+        button.performClick(nil)
+        #expect(editing)
+        window.makeFirstResponder(nil)
+        #expect(!editing && cancellations == 2)
+    }
+
     @Test func keyboardNavigationAndEdgePlacement() async throws {
         guard let folder = ProcessInfo.processInfo.environment["SETTINGS_TEST_RENDER"] else { return }
         _ = NSApplication.shared
@@ -60,6 +97,11 @@ struct SettingsWindowTests {
         window.setFrameOrigin(CGPoint(x: screen.minX + 36, y: window.frame.minY))
         let home = window.frame
         try render("home")
+        menu.isVisible = false
+        try await settle()
+        try render("menu-hidden")
+        #expect(window.frame == home)
+        menu.isVisible = true
         for (index, _) in DashboardPanel.Details.allCases.enumerated() {
             try await press(kVK_DownArrow)
             #expect(window.frame.size == CGSize(width: 698, height: 400))
