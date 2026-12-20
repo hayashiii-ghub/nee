@@ -32,7 +32,7 @@ export const siteCopy = {
       stop: "Tap again to finish",
       transcribing: "Transcribing",
       finish: "Finish speaking",
-      sample: "Hey, where should we go tomorrow?",
+      sample: "Can you shorten this paragraph?",
       colorLabel: "Pill color",
       colors: {
         blush: "Blush",
@@ -78,7 +78,7 @@ export const siteCopy = {
       stop: "もう一度押すと終了します",
       transcribing: "文字にしています",
       finish: "話し終える",
-      sample: "ねえ、明日どこ行く？",
+      sample: "この段落、もう少し短くして。",
       colorLabel: "口の色",
       colors: {
         blush: "ブラッシュ",
