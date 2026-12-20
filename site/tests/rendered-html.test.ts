@@ -36,6 +36,9 @@ test("builds the nee site at the root with its social image and download link", 
 
   assert.ok(html.startsWith('<!DOCTYPE html>\n<html lang="en">'));
   assert.ok(html.includes("<title>nee.</title>"));
+  assert.ok(html.includes('<meta name="color-scheme" content="light dark">'));
+  for (const mode of ["light", "dark"])
+    assert.ok(html.includes(`name="theme-color" media="(prefers-color-scheme: ${mode})"`));
   assert.match(html, /Give your Mac a\s+mouth/);
   assert.match(html, /class="voiceDemo" data-state="rest"/);
   assert.match(html, /property="og:url" content="https:\/\/nee\.shigoto\.dev\/"/);
