@@ -9,6 +9,23 @@ import { escapeHtml, renderPage } from "../src/render.ts";
 
 const distRoot = join(import.meta.dirname, "../.cloudflare/output/v1/workers/default/assets");
 
+test("uses the native mouth at 65% height without a favicon background", () => {
+  const icon = readFileSync(
+    join(import.meta.dirname, "../../Assets/nee.icon/Assets/01-nee.svg"),
+    "utf8",
+  );
+  const favicon = readFileSync(join(distRoot, "nee/nee-favicon.svg"), "utf8");
+  assert.doesNotMatch(favicon, /class="(?:tile|edge)"/);
+  assert.deepEqual(favicon.match(/<(?:stop|rect)\b[^>]+>/g), icon.match(/<(?:stop|rect)\b[^>]+>/g));
+  const box = favicon.match(/viewBox="([^"]+)"/);
+  assert.ok(box);
+  const [, top, , height] = box[1]!.split(" ").map(Number);
+  const mouth = favicon.match(/<rect [^>]*y="([\d.]+)" [^>]*height="([\d.]+)"/);
+  assert.ok(mouth);
+  const center = Number(mouth[1]) + Number(mouth[2]) / 2;
+  assert.ok(Math.abs((center - top!) / height! - 0.65) < 0.0001);
+});
+
 test("builds the nee site at the root with its social image and download link", () => {
   const html = readFileSync(join(distRoot, "index.html"), "utf8");
   const ogBytes = readFileSync(join(distRoot, "nee/nee-og.png"));
