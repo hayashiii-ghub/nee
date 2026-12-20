@@ -3,30 +3,34 @@ import Carbon.HIToolbox
 import SwiftUI
 
 struct ShortcutRecorder: View {
-    @ObservedObject var shortcut: DictationShortcut
+    let binding: ShortcutBinding
+    let isRecording: Bool
+    let actionName: String
+    let onBegin: () -> Void
+    let onCancel: () -> Void
+    let onRecord: (ShortcutBinding) -> Void
 
     var body: some View {
-        ZStack(alignment: .trailing) {
-            if shortcut.isEditing {
-                Text("Press shortcut…")
-                    .foregroundStyle(Color.accentColor)
-                    .frame(height: 26)
+        ZStack {
+            if isRecording {
+                Text("Press shortcut…").foregroundStyle(.tint)
             } else {
                 ViewThatFits(in: .horizontal) {
                     HStack(spacing: 4) {
-                        ForEach(Array(shortcut.binding.modifierSymbols), id: \.self) { symbol in
-                            keycap(String(symbol))
-                        }
-                        keycap(shortcut.binding.keyName)
+                        ForEach(Array(binding.keycaps.enumerated()), id: \.offset) { keycap($0.element) }
                     }
                     .fixedSize()
-                    keycap(shortcut.binding.displayString)
+                    keycap(binding.displayString)
                 }
             }
         }
+        .frame(minHeight: 26)
         .accessibilityHidden(true)
-        // Keep one AppKit responder even when the keys no longer fit or the prompt replaces them.
-        .overlay { ShortcutButton(shortcut: shortcut) }
+        // Keep the AppKit responder alive while the prompt replaces the keycaps.
+        .overlay {
+            ShortcutButton(binding: binding, isRecording: isRecording, actionName: actionName,
+                           onBegin: onBegin, onCancel: onCancel, onRecord: onRecord)
+        }
     }
 
     private func keycap(_ text: String) -> some View {
@@ -42,7 +46,12 @@ struct ShortcutRecorder: View {
 }
 
 private struct ShortcutButton: NSViewRepresentable {
-    @ObservedObject var shortcut: DictationShortcut
+    let binding: ShortcutBinding
+    let isRecording: Bool
+    let actionName: String
+    let onBegin: () -> Void
+    let onCancel: () -> Void
+    let onRecord: (ShortcutBinding) -> Void
 
     func makeNSView(context: Context) -> ShortcutRecorderButton {
         ShortcutRecorderButton()
@@ -53,14 +62,13 @@ private struct ShortcutButton: NSViewRepresentable {
     }
 
     func updateNSView(_ button: ShortcutRecorderButton, context: Context) {
-        let isRecording = shortcut.isEditing
         button.isEnabled = context.environment.isEnabled
-        button.onBegin = shortcut.beginEditing
-        button.onCancel = shortcut.cancelEditing
-        button.onRecord = shortcut.apply
-        button.setAccessibilityLabel("Dictation shortcut")
-        button.setAccessibilityValue(isRecording ? "Recording" : shortcut.binding.accessibilityString)
-        button.toolTip = isRecording ? "Press a shortcut. Escape cancels." : "Click to change this shortcut."
+        button.onBegin = onBegin
+        button.onCancel = onCancel
+        button.onRecord = onRecord
+        button.setAccessibilityLabel("\(actionName) shortcut")
+        button.setAccessibilityValue(isRecording ? "Recording" : binding.accessibilityString)
+        button.toolTip = isRecording ? "Press a shortcut or Esc to cancel." : "Click to change the shortcut."
         if !isRecording { button.stopRecording() }
     }
 
@@ -79,8 +87,8 @@ final class ShortcutRecorderButton: NSButton {
 
     init() {
         super.init(frame: .zero)
-        isBordered = false
         title = ""
+        isBordered = false
         setButtonType(.momentaryPushIn)
         target = self
         action = #selector(pressed)
@@ -99,7 +107,7 @@ final class ShortcutRecorderButton: NSButton {
         if isRecording {
             cancelRecording()
         } else {
-            // Only the clicked button owns keyboard focus. SwiftUI may also measure offscreen copies.
+            // Only the clicked button should listen. SwiftUI may also measure offscreen copies.
             guard window?.makeFirstResponder(self) == true else { return }
             onBegin()
             isRecording = true
@@ -114,8 +122,7 @@ final class ShortcutRecorderButton: NSButton {
 
     func cancelRecording() {
         guard isRecording else { return }
-        isRecording = false
-        stopMonitoring()
+        stopRecording()
         onCancel()
     }
 
@@ -169,8 +176,7 @@ final class ShortcutRecorderButton: NSButton {
             cancelRecording()
             return
         }
-        isRecording = false
-        stopMonitoring()
+        stopRecording()
         onRecord(binding)
     }
 

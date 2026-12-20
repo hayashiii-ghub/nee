@@ -32,17 +32,20 @@ final class NeeApplication: NSObject, NSApplicationDelegate {
     private let engine = Engine()
     private let pill = Pill()
     private let updates = AppUpdateController()
+    private let navigation = SettingsNavigation<DashboardPanel.Details>()
     private let menuBar = MenuBarPreference()
     private lazy var statusMenu = StatusMenu(appName: Self.displayName, helpURL: Self.helpURL) { [weak self] in
         self?.openDashboard()
     }
     private lazy var dashboard = PanelController(
         title: Self.displayName,
-        size: NSSize(width: 400, height: 434),
-        onClose: { [unowned self] in updates.clearResult() }
+        onClose: { [unowned self] in
+            navigation.page = nil
+            updates.clearResult()
+        }
     ) { [unowned self] close in
         DashboardView(model: pill.model, engine: engine, shortcut: shortcut, menuBar: menuBar,
-                      updates: updates, onClose: close)
+                      updates: updates, navigation: navigation, onClose: close)
     }
     private lazy var shortcut = DictationShortcut(
         onDown: { [weak self] in self?.press() },
@@ -72,14 +75,14 @@ final class NeeApplication: NSObject, NSApplicationDelegate {
                 self?.updateMenuBar(visible: visible, phase: phase)
             }
 
-        // Ask at launch so the first dictation is not lost to the permission dialog.
-        AVCaptureDevice.requestAccess(for: .audio) { _ in }
-
         pill.onPress = { [weak self] in self?.press() }
         pill.onRelease = { [weak self] in self?.release() }
         pill.show(.idle)
 
-        updates.onNeedsAttention = { [weak self] in self?.dashboard.show() }
+        updates.onNeedsAttention = { [weak self] in
+            self?.navigation.page = .about
+            self?.dashboard.showForUpdate()
+        }
 #if DEBUG
         // Keep development checks off by default without replacing an explicit preference.
         if UserDefaults.standard.object(forKey: "SUEnableAutomaticChecks") == nil {
@@ -88,8 +91,11 @@ final class NeeApplication: NSObject, NSApplicationDelegate {
 #endif
         updates.start()
         shortcut.start()
-        if !engine.start() {
-            pill.show(.idle, note: "Speech engine or model not found")
+        let started = engine.start()
+        if !started { pill.show(.idle, note: "Speech engine or model not found") }
+        let needsSetup = !started || AVCaptureDevice.authorizationStatus(for: .audio) != .authorized
+        if !LaunchAtLogin.wasLaunchedAtLogin, navigation.showSetupOnce(.status, needed: needsSetup) {
+            openDashboard()
         }
     }
 
@@ -117,12 +123,18 @@ final class NeeApplication: NSObject, NSApplicationDelegate {
         statusItem?.button?.setAccessibilityLabel(image?.accessibilityDescription ?? Self.displayName)
     }
 
-    @objc private func statusItemClicked() {
-        if StatusMenu.isMenuClick(NSApp.currentEvent), let statusItem {
+    @objc private func statusItemClicked(_ button: NSStatusBarButton) {
+        let event = NSApp.currentEvent
+        if StatusMenu.isMenuClick(event), let statusItem {
+            dashboard.closeMenu()
             statusMenu.show(on: statusItem)
-        } else {
-            openDashboard()
+        } else if let anchor = StatusMenu.anchor(for: button, event: event) {
+            dashboard.toggleMenu(below: anchor.frame, on: anchor.screen)
         }
+    }
+
+    func applicationDidChangeScreenParameters(_ notification: Notification) {
+        dashboard.closeMenu()
     }
 
     private func openDashboard() {
@@ -158,7 +170,7 @@ final class NeeApplication: NSObject, NSApplicationDelegate {
     private func startRecording() {
         // Without access the recorder still runs but captures silence, which would look like nothing was heard.
         guard AVCaptureDevice.authorizationStatus(for: .audio) == .authorized else {
-            pill.show(.idle, note: "Microphone access needed")
+            pill.show(.idle, note: "Open Status to allow microphone access")
             handle(.finished)
             return
         }

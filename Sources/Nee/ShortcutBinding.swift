@@ -59,6 +59,10 @@ struct ShortcutBinding: Codable, Equatable {
         return symbols.isEmpty ? keyName : "\(symbols) \(keyName)"
     }
 
+    var keycaps: [String] {
+        modifierSymbols.map(String.init) + [keyCode == UInt32(kVK_Tab) ? "⇥" : keyName]
+    }
+
     var accessibilityString: String {
         var names: [String] = []
         if modifiers & UInt32(controlKey) != 0 { names.append("Control") }

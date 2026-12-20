@@ -23,18 +23,28 @@ enum PillTint {
     }
 
     static func mouthColor(_ value: Int) -> Color {
-        if value == PillSwatch.rose.value { return color(0x492029) }
+        if value == PillSwatch.rose.value { return color(0x401320) }
         return color(value).mix(with: isDark(value) ? .white : .black, by: 0.55)
     }
 
     static func surface(_ value: Int) -> LinearGradient {
         let base = color(value)
         let rose = value == PillSwatch.rose.value
-        let top = rose ? color(0xC77781) : base.mix(with: .white, by: 0.2)
-        let bottom = rose ? color(0x974453) : base.mix(with: .black, by: 0.12)
-        return LinearGradient(colors: [top.opacity(0.85), base.opacity(0.86), bottom.opacity(0.9)],
+        let top = rose ? color(0xEB9097) : base.mix(with: .white, by: 0.26)
+        let bottom = rose ? color(0x923C51) : base.mix(with: .black, by: 0.15)
+        return LinearGradient(colors: [top.opacity(0.9), base.opacity(0.88), bottom.opacity(0.94)],
                               startPoint: .top, endPoint: .bottom)
     }
+
+    static let rim = LinearGradient(
+        stops: [.init(color: .white.opacity(0.64), location: 0),
+                .init(color: .white.opacity(0.12), location: 0.4),
+                .init(color: .white.opacity(0.22), location: 1)],
+        startPoint: .top, endPoint: .bottom
+    )
+
+    static let mouthEdge = LinearGradient(colors: [.black.opacity(0.27), .clear, .white.opacity(0.46)],
+                                          startPoint: .top, endPoint: .bottom)
 }
 
 enum PillSwatch: String, CaseIterable {

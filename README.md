@@ -2,7 +2,7 @@
 
 Macで話した言葉を、いま使っているアプリに入力します。録音と文字起こしはMacの中で行います。
 
-**macOS 26以降・Apple Silicon** · [サイトで試す](https://nee.shigoto.dev) · [最新版をダウンロード](https://github.com/hayashiii-ghub/nee/releases/latest/download/nee-macos.zip) · [更新履歴](https://github.com/hayashiii-ghub/nee/releases)
+**macOS 26以降・Apple Silicon** · [サイトで試す](https://nee.shigoto.dev) · [最新版をダウンロード（ZIP）](https://github.com/hayashiii-ghub/nee/releases/latest/download/nee-macos.zip) · [更新履歴](https://github.com/hayashiii-ghub/nee/releases)
 
 ## セットアップ
 
@@ -30,7 +30,7 @@ Macを操作できるAIに任せる場合は、次の文を渡してください
 
 ## 使い方
 
-nee. を起動し、マイクを許可します。すでに起動していたら一度終了し、開き直します。
+モデルを配置してから nee. を起動します。すでに起動していたら一度終了し、開き直します。初回は準備が必要な場合に設定の隣に「Status」が開きます。「Microphone」の「Allow…」を押し、macOSでマイクを許可します。「Not Now」で閉じた場合はメニューバーから「Status」を開いてください。
 
 入力先にカーソルを置き、**Option + N** か画面下のピルを押して話します。
 
@@ -38,19 +38,20 @@ nee. を起動し、マイクを許可します。すでに起動していたら
 - 短く押すと、もう一度押すまで録音します。
 - 録音中は声に合わせて口が動き、文字起こし中は3つの点が出ます。
 
-「Copies to clipboard」と出たら、**⌘V** で貼り付けられます。自動で貼り付けるには「Open Settings…」からアクセシビリティの「nee.」をオンにします。
+「Copies to clipboard」と出たら、**⌘V** で貼り付けられます。自動で貼り付けるには「Status」の「Auto-paste → Open Settings…」からアクセシビリティの「nee.」をオンにします。
 
 ## 設定と更新
 
-メニューバーのピルをクリックすると設定が開きます。先頭の行を押すと、マイク、貼り付け、音声エンジンの状態がわかります。
+メニューバーのピルをクリックすると、アイコンの下に設定が開きます。もう一度クリックするか、外側をクリックすると閉じます。下の項目をクリックするか ↑↓ で選ぶと、詳細が隣に開きます。右端では左に開きます。Esc で詳細を閉じ、もう一度押すと設定が閉じます。右上の × で直接閉じることもできます。
 
-- 「Dictation shortcut」のキーを押してショートカットを変更します。Escでキャンセルし、「Reset to ⌥N」で初期値に戻せます。
+- 「Status」でマイク、貼り付け、音声エンジンの状態を確認できます。
+- 「Shortcuts」でキーの表示をクリックし、新しい組み合わせを押します。Escか再クリックで入力を取り消せます。「Reset to ⌥N」で初期設定に戻せます。
 - 「Pill color」で色を選びます。右端で作った色も保存されます。
 - 「Show in menu bar」は初期状態でオンです。オフにしても、画面下のピルを右クリックして「Settings」を選べます。
 - 「Open at login」でログイン時の起動を切り替えます。
-- 「Updates」でバージョンと自動更新の設定を確認します。「Check for Updates…」で手動でも確認できます。
+- 「About nee.」でバージョンと自動更新の設定を確認します。ロゴ横の「Check for Updates…」で確認し、「Install」でダウンロード、「Relaunch」で再起動します。
 
-設定の一番下にある「Help」でこの手順を開き、「Quit nee.」で終了します。どちらもメニューバーや画面下のピルを右クリックして選べます。
+設定の左下の「?」でこの手順を開き、右下の電源マークで nee. を終了します。どちらもメニューバーや画面下のピルを右クリックして選べます。
 
 ## ソースから実行する
 

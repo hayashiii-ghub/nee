@@ -12,6 +12,12 @@ final class DashboardTests: XCTestCase {
         DictationStatus(phase: phase, engine: engine, microphone: mic, canPaste: canPaste).summary
     }
 
+    func testDictationRequiresModelAndMicrophoneButPastingIsOptional() {
+        XCTAssertTrue(DictationStatus(phase: .idle, engine: .ready, microphone: .authorized, canPaste: false).canDictate)
+        XCTAssertFalse(DictationStatus(phase: .idle, engine: .modelMissing, microphone: .authorized, canPaste: true).canDictate)
+        XCTAssertFalse(DictationStatus(phase: .idle, engine: .ready, microphone: .notDetermined, canPaste: true).canDictate)
+    }
+
     func testReadyAndCopyOnlyAreDistinct() {
         XCTAssertEqual(summary().title, "Ready to dictate")
         XCTAssertNil(summary().action)
@@ -105,6 +111,10 @@ final class DashboardTests: XCTestCase {
         XCTAssertEqual(shortcut.modifierSymbols, "⌥⌘")
         XCTAssertEqual(shortcut.keyName, "Forward Delete")
         XCTAssertEqual(shortcut.displayString, "⌥⌘ Forward Delete")
+        XCTAssertEqual(shortcut.keycaps, ["⌥", "⌘", "Forward Delete"])
         XCTAssertEqual(shortcut.accessibilityString, "Option Command Forward Delete")
+        let tab = ShortcutBinding(keyCode: UInt32(kVK_Tab), modifiers: UInt32(optionKey))
+        XCTAssertEqual(tab.keycaps, ["⌥", "⇥"])
+        XCTAssertEqual(tab.accessibilityString, "Option Tab")
     }
 }
