@@ -21,6 +21,40 @@ enum ReadingAudio {
         return buffer
     }
 
+    static func levelSpeech(_ buffer: AVAudioPCMBuffer) {
+        let samples = buffer.floatChannelData![0]
+        let count = Int(buffer.frameLength)
+        let step = max(1, Int(buffer.format.sampleRate * 0.020))
+        let radius = max(1, Int(buffer.format.sampleRate * 0.030))
+        func rms(_ range: Range<Int>) -> Float {
+            var value: Float = 0
+            vDSP_rmsqv(samples + range.lowerBound, 1, &value, vDSP_Length(range.count))
+            return value
+        }
+
+        // Short replies have more silence per syllable. Use a lower target for the whole phrase.
+        let phraseTarget: Float = 0.13
+        let syllableTarget: Float = 0.16
+        let average = rms(0..<count)
+        guard average > 0.005 else { return }
+        let phraseGain = min(1.5, max(0.8, phraseTarget / average))
+
+        // Measure before modifying any samples. Partial correction preserves emphasis and caps the lift on breaths.
+        let gains = stride(from: 0, to: count + step, by: step).map { offset -> Float in
+            let center = min(offset, count)
+            let level = phraseGain * rms(max(0, center - radius)..<min(count, center + radius))
+            let ratio = syllableTarget / max(level, syllableTarget / 3)
+            return min(2.4, max(0.5, phraseGain * pow(ratio, 0.7)))
+        }
+        for index in 0..<(gains.count - 1) {
+            let start = index * step
+            let length = min(step, count - start)
+            var gain = gains[index]
+            var delta = (gains[index + 1] - gain) / Float(length)
+            vDSP_vrampmul(samples + start, 1, &gain, &delta, samples + start, 1, vDSP_Length(length))
+        }
+    }
+
     // Only remove the middle of sustained quiet. Leave the low-level consonants on both sides intact.
     private static func shortenPauses(_ buffer: AVAudioPCMBuffer) {
         let samples = buffer.floatChannelData![0]

@@ -26,6 +26,15 @@ final class DashboardTests: XCTestCase {
         XCTAssertEqual(copying.action, .pasting)
     }
 
+    func testOnDemandModelAllowsDictationWithoutOfferingSetup() {
+        let available = DictationStatus(phase: .idle, engine: .standby, microphone: .authorized, canPaste: true)
+        XCTAssertTrue(available.canDictate)
+        XCTAssertEqual(available.summary.title, summary(engine: .ready).title)
+        XCTAssertNil(available.summary.action)
+        XCTAssertEqual(summary(engine: .standby, canPaste: false).action, .pasting)
+        XCTAssertEqual(summary(engine: .standby, mic: .denied).action, .microphone)
+    }
+
     func testMissingRequirementsSuggestOneActionAtATime() {
         for state in [Engine.Readiness.modelMissing, .stopped, .unavailable] {
             XCTAssertEqual(summary(engine: state, mic: .denied, canPaste: false).action, .setup)

@@ -1,22 +1,6 @@
 import SwiftUI
 
 @MainActor
-struct ModelDownloads {
-    let dictation: ModelDownload
-    let reading: ModelDownload
-
-    init(engine: Engine, reader: ReadAloud, installer: ModelInstaller = ModelInstaller()) {
-        dictation = ModelDownload(.standard, installer: installer) { _ = engine.start() }
-        reading = ModelDownload(.irodori, installer: installer) { reader.refreshVoices() }
-    }
-
-    func stopForQuit() {
-        dictation.stopForQuit()
-        reading.stopForQuit()
-    }
-}
-
-@MainActor
 final class ModelDownload: ObservableObject {
     @Published var model: ModelAsset {
         didSet {
@@ -28,48 +12,95 @@ final class ModelDownload: ObservableObject {
     @Published private(set) var savedPercent: Int?
     @Published private(set) var waiting = false
     @Published private(set) var error: String?
-    @Published private(set) var installed = false
+    @Published private(set) var active: URL?
+    @Published private(set) var localModels: [URL]
+    @Published private(set) var waitingForIdle = false
+    @Published private(set) var switching = false
+    @Published private(set) var customTarget: URL?
     private let installer: ModelInstaller
-    private let onInstall: () -> Void
+    private let canSwitch: () -> Bool
+    private let onInstall: @MainActor (URL) async throws -> Void
     private var task: Task<Void, Never>?
     private var discardOnStop = false
 
-    init(_ model: ModelAsset, installer: ModelInstaller, onInstall: @escaping () -> Void) {
-        let restoreNano = model == .standard && installer.savedPercent(.nano) != nil
-        let selected: ModelAsset = restoreNano ? .nano : model
+    init(_ model: ModelAsset = .nano, installer: ModelInstaller = ModelInstaller(), active: URL? = nil,
+         canSwitch: @escaping () -> Bool = { true }, onInstall: @escaping @MainActor (URL) async throws -> Void) {
+        let selected = ModelAsset.choices.first { installer.savedPercent($0) != nil } ?? model
+        self.active = active
+        localModels = (try? Engine.models(in: installer.directory)) ?? []
         self.model = selected
         self.installer = installer
+        self.canSwitch = canSwitch
         self.onInstall = onInstall
         savedPercent = installer.savedPercent(selected)
     }
 
+    func refresh(active: URL?) {
+        guard task == nil else { return }
+        if self.active != active { self.active = active }
+        let files = (try? Engine.models(in: installer.directory)) ?? []
+        if localModels != files { localModels = files }
+    }
+
+    func hasFile(_ asset: ModelAsset) -> Bool {
+        localModels.contains { $0.lastPathComponent == asset.filename }
+    }
+
+    func select(_ asset: ModelAsset) {
+        guard task == nil, savedPercent == nil else { return }
+        model = asset
+        start()
+    }
+
     func start() {
-        guard task == nil, !installed else { return }
+        start(custom: nil)
+    }
+
+    func start(custom: URL?) {
+        guard task == nil else { return }
+        if let custom {
+            guard savedPercent == nil, localModels.contains(custom),
+                  !ModelAsset.choices.contains(where: { $0.filename == custom.lastPathComponent }) else { return }
+        }
+        customTarget = custom
         error = nil
         discardOnStop = false
-        percent = savedPercent ?? 0
+        percent = custom == nil ? savedPercent ?? 0 : 100
         savedPercent = nil
         task = Task { [self, model] in
             defer {
-                if discardOnStop { discard() }
+                if discardOnStop && custom == nil { discard() }
                 savedPercent = installer.savedPercent(model)
                 waiting = false
+                waitingForIdle = false
+                switching = false
                 percent = nil
                 task = nil
+                refresh(active: active)
             }
             var delay = 1
             while !Task.isCancelled {
                 do {
-                    try await installer.install(model) { [self] value in
-                        if waiting { waiting = false }
-                        if percent != value { percent = value }
+                    if custom == nil {
+                        try await installer.install(model) { [self] value in
+                            if waiting { waiting = false }
+                            if percent != value { percent = value }
+                        }
                     }
-                    installed = true
-                    onInstall()
+                    try Task.checkCancellation()
+                    while !canSwitch() {
+                        waitingForIdle = true
+                        try await Task.sleep(for: .milliseconds(150))
+                    }
+                    waitingForIdle = false
+                    switching = true
+                    let target = custom ?? installer.destination(model)
+                    try await onInstall(target)
+                    active = target
                     return
                 } catch {
                     guard !Task.isCancelled else { return }
-                    if let urlError = error as? URLError, Self.interrupted.contains(urlError.code) {
+                    if !switching, let urlError = error as? URLError, Self.interrupted.contains(urlError.code) {
                         if let saved = installer.savedPercent(model) { percent = saved }
                         waiting = true
                         try? await Task.sleep(for: .seconds(delay))
@@ -99,6 +130,8 @@ final class ModelDownload: ObservableObject {
     func stopForQuit() { task?.cancel() }
 
     func cancel() {
+        guard !switching else { return }
+        error = nil
         if let task {
             discardOnStop = true
             task.cancel()
@@ -121,56 +154,71 @@ final class ModelDownload: ObservableObject {
 @MainActor
 struct ModelDownloadRow: View {
     @ObservedObject var download: ModelDownload
+    let status: DictationStatus
 
-    private var reading: Bool { download.model == .irodori }
+    private var dictating: Bool { status.phase == .recording || status.phase == .transcribing }
+
+    private func name(_ file: URL) -> String {
+        ModelAsset.choices.first { $0.filename == file.lastPathComponent }?.name
+            ?? file.deletingPathExtension().lastPathComponent
+    }
+
     private var title: String {
-        if reading { return "Irodori" }
+        if let custom = download.customTarget { return name(custom) }
         return download.model == .standard ? "Cohere Transcribe 2" : "Cohere Transcribe 2 Nano"
     }
 
     private func progressText(_ percent: Int) -> String {
+        if download.switching { return "Loading model…" }
+        if download.waitingForIdle { return "Waiting for dictation to finish…" }
         if download.waiting { return "Waiting for connection · \(percent)%" }
         return percent == 100 ? "Verifying…" : "Downloading · \(percent)%"
     }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 7) {
-            HStack {
-                VStack(alignment: .leading, spacing: 3) {
-                    Text(title)
-                    if let percent = download.percent {
-                        Text(progressText(percent))
+            if let percent = download.percent ?? download.savedPercent {
+                HStack {
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text(title).lineLimit(1).truncationMode(.middle)
+                        Text(download.percent == nil ? "Paused · \(percent)%" : progressText(percent))
                             .monospacedDigit().font(SettingsStyle.note).foregroundStyle(.secondary)
-                    } else if let saved = download.savedPercent {
-                        Text("Paused · \(saved)%")
-                            .monospacedDigit().font(SettingsStyle.note).foregroundStyle(.secondary)
-                    } else if reading {
-                        Text("3 Japanese voices · 1.77 GB")
+                    }
+                    Spacer(minLength: 4)
+                    if !download.switching {
+                        Button("Cancel", action: download.cancel).buttonStyle(.link)
+                    }
+                }
+                if !download.switching && !download.waitingForIdle {
+                    HStack(spacing: 12) {
+                        ProgressView(value: Double(percent), total: 100).accessibilityLabel(title)
+                        if download.savedPercent != nil {
+                            Button("Resume", action: download.start)
+                                .buttonStyle(SettingsActionButton(primary: true))
+                        }
+                    }
+                }
+            } else if let active = download.active {
+                HStack {
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text("Speech model")
+                        Text(status.engine?.rawValue ?? "Checking…")
                             .font(SettingsStyle.note).foregroundStyle(.secondary)
                     }
+                    Spacer(minLength: 6)
+                    modelMenu(active).disabled(dictating)
                 }
-                Spacer(minLength: 4)
-                if download.percent != nil || download.savedPercent != nil {
-                    Button("Cancel", action: download.cancel).buttonStyle(.link)
-                } else if download.installed {
-                    Text("Installed").foregroundStyle(.secondary)
-                } else {
-                    Button(download.error == nil ? "Download" : "Retry", action: download.start)
-                        .buttonStyle(SettingsActionButton(primary: true))
+            } else {
+                HStack {
+                    Text(title)
+                    Spacer(minLength: 4)
+                    Button(download.error != nil ? "Retry" : download.hasFile(download.model) ? "Use" : "Download",
+                           action: download.start).buttonStyle(SettingsActionButton(primary: true))
                 }
-            }
-            if let percent = download.percent ?? download.savedPercent {
-                HStack(spacing: 12) {
-                    ProgressView(value: Double(percent), total: 100).accessibilityLabel(title)
-                    if download.savedPercent != nil {
-                        Button("Resume", action: download.start)
-                            .buttonStyle(SettingsActionButton(primary: true))
-                    }
-                }
-            } else if !reading && !download.installed {
                 Picker("Speech model", selection: $download.model) {
-                    Text("Standard · 2.3 GB").tag(ModelAsset.standard)
-                    Text("Lightweight · 0.5 GB").tag(ModelAsset.nano)
+                    ForEach(ModelAsset.choices, id: \.self) { choice in
+                        Text("\(choice.name) · \(choice.size)").tag(choice)
+                    }
                 }
                 .labelsHidden().pickerStyle(.segmented)
             }
@@ -182,5 +230,41 @@ struct ModelDownloadRow: View {
         }
         .padding(.horizontal, 13).padding(.vertical, 9)
         .fixedSize(horizontal: false, vertical: true)
+    }
+
+    private func modelMenu(_ active: URL) -> some View {
+        Menu {
+            ForEach(ModelAsset.choices, id: \.self) { asset in
+                let selected = active.lastPathComponent == asset.filename
+                Button {
+                    download.select(asset)
+                } label: {
+                    if selected {
+                        Label(asset.name, systemImage: "checkmark")
+                    } else if download.hasFile(asset) {
+                        Text(asset.name)
+                    } else {
+                        Text("Download & Use \(asset.name) · \(asset.size)")
+                    }
+                }
+                .disabled(selected && status.engine?.canStart == true)
+            }
+            ForEach(download.localModels.filter { file in
+                !ModelAsset.choices.contains { $0.filename == file.lastPathComponent }
+            }, id: \.self) { file in
+                Button {
+                    download.start(custom: file)
+                } label: {
+                    if file == active { Label(name(file), systemImage: "checkmark") }
+                    else { Text(name(file)) }
+                }
+                .disabled(file == active && status.engine?.canStart == true)
+            }
+        } label: {
+            Text(name(active)).lineLimit(1).truncationMode(.middle)
+        }
+        .frame(maxWidth: 160, alignment: .trailing)
+        .accessibilityLabel("Speech model")
+        .accessibilityValue(name(active))
     }
 }

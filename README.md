@@ -15,23 +15,25 @@ Appleの公証は受けていません。[初回起動がブロックされた�
 
 ### 2. 音声入力用のモデルを入れる
 
-初回起動時に開く「Status」でモデルを選び、「Download」を押します。すでにモデルがあればそのまま使います。後で設定する場合は「Not Now」で閉じ、メニューバーから「Status」を開き直せます。
+初回起動時に開く「Status」でモデルを選び、「Download」を押します。初期設定はNanoです。すでにモデルがあればそのまま使います。後で設定する場合は「Not Now」で閉じ、メニューバーから「Status」を開き直せます。
 
-- [Cohere Transcribe 2](https://huggingface.co/cstr/cohere-transcribe-2.0-GGUF/resolve/2965d8452a2b9f951439f66bc287ec469a4118af/cohere-transcribe-2-q8_0.gguf)（Standard・約2.3GB、おすすめ）
-- [Cohere Transcribe 2 Nano](https://huggingface.co/cstr/cohere-transcribe-2.0-nano-GGUF/resolve/9a191d6b52e9f34aeb69411cb801c0ec4931f857/cohere-transcribe-2-nano-q8_0.gguf)（Lightweight・約0.5GB）
+- [Cohere Transcribe 2 Nano](https://huggingface.co/cstr/cohere-transcribe-2.0-nano-GGUF/resolve/9a191d6b52e9f34aeb69411cb801c0ec4931f857/cohere-transcribe-2-nano-q8_0.gguf)（Nano・約0.5GB、速さ重視）
+- [Cohere Transcribe 2](https://huggingface.co/cstr/cohere-transcribe-2.0-GGUF/resolve/2965d8452a2b9f951439f66bc287ec469a4118af/cohere-transcribe-2-q8_0.gguf)（Standard・約2.3GB、精度重視）
+
+切り替えるときは「Status」→「Speech model」でモデル名を押します。未取得のモデルは「Download & Use」で追加します。前のモデルは残るので、再ダウンロードせずに戻せます。切り替え後は次の起動時も選んだモデルを使います。
 
 ダウンロード中は進捗が表示されます。設定を閉じても続き、完了後はファイルを検証して自動で読み込みます。アプリの更新時もダウンロードし直す必要はありません。
 
 通信が切れると復旧後に自動で続きを取得します。途中で nee. を終了した場合は、次回「Status」で「Resume」を押すと再開します。「Cancel」を押すと、そのダウンロードの途中データを破棄します。音声入力のモデルを選び直す場合も「Cancel」を押してください。
 
 <details>
-<summary>手持ちのモデルを使う・手動で切り替える</summary>
+<summary>手持ちのモデルを使う</summary>
 
-同梱のCrispASRがサーバーモードで扱えるGGUF形式のモデルを使えます。Finderで **⌘⇧G** を押し、`~/Library/Application Support/` を開きます。その中に `nee/models/` を作り、選んだ `.gguf` ファイルを1つだけ置きます。モデルを切り替えるときは、元のファイルを別の場所に移してから新しいファイルを置き、nee. を起動し直します。
+同梱のCrispASRがサーバーモードで扱えるGGUF形式のモデルを使えます。Finderで **⌘⇧G** を押し、`~/Library/Application Support/` を開きます。その中に `nee/models/` を作り、手持ちの `.gguf` ファイルを置いて、nee. を起動し直します。複数あるときは「Status」→「Speech model」で選べます。
 
 Macを操作できるAIに任せる場合は、次の文を渡してください。
 
-> https://github.com/hayashiii-ghub/nee のREADMEを読んで、nee. の音声モデルをセットアップして。`~/Library/Application Support/nee/models/` にモデルがあればそのまま使って。なければ、手持ちのモデル、標準版、軽量版のどれを使うか私に聞いて。推奨モデルをダウンロードする場合は、`script/fetch_engine.sh` の該当するSHA-256（標準版は `full`、軽量版は `nano`）と一致することを確認してから配置して。nee. を起動し直し、`http://127.0.0.1:8793/health` が `status: ok` を返すことを確認して。
+> https://github.com/hayashiii-ghub/nee のREADMEを読んで、nee. の音声モデルをセットアップして。`~/Library/Application Support/nee/models/` にモデルがあればそのまま使って。なければ、手持ちのモデル、標準版、軽量版のどれを使うか私に聞いて。推奨モデルをダウンロードする場合は、`script/fetch_engine.sh` の該当するSHA-256（標準版は `full`、軽量版は `nano`）と一致することを確認してから配置して。nee. を起動し直し、「Status」の「Speech model」が「On demand」か「Ready」になっていることを確認して。
 
 </details>
 
@@ -39,7 +41,9 @@ Macを操作できるAIに任せる場合は、次の文を渡してください
 
 ## 使い方
 
-「Status」で「Microphone」の「Allow…」を押し、macOSでマイクを許可します。「Speech model」が「Ready」になったら音声入力を使えます。
+「Status」で「Microphone」の「Allow…」を押し、macOSでマイクを許可します。「Speech model」が「On demand」か「Ready」になったら音声入力を使えます。
+
+起動時は「On demand」で待機し、録音を始めると音声認識モデルを読み込みます。文字起こしの終了後やモデルの切り替え後、音声入力を10分間使わないとメモリを解放します。モデルはMacに残り、次回の録音時に自動で読み込みます。
 
 入力先にカーソルを置き、**Option + N** か画面下のピルを押して話します。
 
@@ -47,7 +51,9 @@ Macを操作できるAIに任せる場合は、次の文を渡してください
 - 短く押すと、もう一度押すまで録音します。
 - 録音中は声に合わせて口が動き、文字起こし中は3つの点が出ます。
 
-「Copies to clipboard」と出たら、**⌘V** で貼り付けられます。自動で貼り付けるには「Status」の「Accessibility → Open Settings…」からアクセシビリティの「nee.」をオンにします。
+音声入力すると、直前にコピーした内容は文字起こしに置き換わります。自動で貼り付けた後も、**⌘V** でもう一度貼り付けられます。入力先に文字が表示されるまでは、別のものをコピーしないでください。
+
+「Copies to clipboard」と出たら、**⌘V** で貼り付けます。自動で貼り付けるには「Status」の「Accessibility → Open Settings…」からアクセシビリティの「nee.」をオンにします。
 
 ## 音声入力と読み上げの辞書
 
@@ -64,7 +70,10 @@ Macを操作できるAIに任せる場合は、次の文を渡してください
 
 ## 文章を読み上げる
 
-「Customize」で **nee**（標準）・**nene**・**neo** の名前を押すと声が切り替わります。右の ▶ で、選択を変えずに試聴できます。「Speed」と「Volume」は読み上げの速度と音量を調整します。
+「Customize」で **nee**（標準）・**nene**・**neo** の名前を押すと声が切り替わります。右の ▶ で、選択を変えずに試聴できます。
+
+- 「Speed」で読み上げの速度を0.7〜1.5倍に調整できます。初期値は1.0倍です。
+- 「Volume」で読み上げの音量を0〜150%に調整できます。初期値は100%です。短い返事や語尾も聞き取りやすいように声の大きさを自動で揃え、音割れを防ぐために大きな音を抑えます。Mac本体の音量は変わりません。
 
 1. 「Customize」に「Open Settings…」が出ていたら、アクセシビリティで「nee.」を許可します。
 2. 他のアプリで文章を選び、**⌥⇧N** を押します。アプリが選択内容を提供できない場合はピルの上にメッセージが出ます。クリップボードの内容は変わりません。
@@ -77,20 +86,36 @@ Macを操作できるAIに任せる場合は、次の文を渡してください
 
 声の名前の読み方は「Dictionary」の「Built-in voice names」で変更できます。「Reset」→「Save」で標準の読みに戻せます。
 
-### ターミナルやAIから読み上げる
+### AIに声で報告してもらう
+
+「AI Tools」で使いたいAIの「Set Up」を押します。Codex、Claude Code、Grok Build、Antigravity に対応しています。選んだAIに `nee-speak` スキルを追加します。nee. は起動したまま、各AIで新しい会話を開いて頼んでください。
+
+| 頼み方 | 読み上げる内容 |
+| --- | --- |
+| この会話では報告もneeで | 完了報告の要点と、返事が必要な質問 |
+| 質問だけにして | 作業を進めるために必要な質問 |
+| 今の説明をneeで読んで | 指定した内容を一度だけ |
+| もう声はいらない | 以後の読み上げを終了 |
+
+読み上げの指定はその会話だけに適用します。AIがこのMacでコマンドを実行できる必要があります。録音、文字起こし、読み上げ、一時停止の間は音声を省き、あとから再生しません。返答はテキストにも残ります。
+
+「Update」でスキルを更新し、「…」→「Disconnect」で解除できます。自分で編集したスキルは上書きしません。
+
+### ターミナルから読み上げる
 
 nee. を起動して、同梱の実行ファイルに文章を渡します。マイクとアクセシビリティの許可は不要です。
 
 ```sh
 /Applications/nee.app/Contents/MacOS/nee speak "確認が終わりました。"
 printf '%s' "次の作業に進みますか？" | /Applications/nee.app/Contents/MacOS/nee speak -
+printf '%s' "確認が終わりました。" | /Applications/nee.app/Contents/MacOS/nee speak --if-idle -
 /Applications/nee.app/Contents/MacOS/nee pause
 /Applications/nee.app/Contents/MacOS/nee resume
 /Applications/nee.app/Contents/MacOS/nee status
 /Applications/nee.app/Contents/MacOS/nee stop
 ```
 
-`speak` は受け付けた時点で戻り、次の文章は前の読み上げを置き換えます。音声入力中・文字起こし中は受け付けません。履歴に残したくない文章は標準入力から渡してください。上限はUTF-8で1 MiBです。
+`speak` は受け付けた時点で戻り、次の文章は前の読み上げを置き換えます。音声入力中・文字起こし中は受け付けません。`--if-idle` を付けると待機中だけ受け付け、結果を `reading`（受付）または `skipped`（見送り）で返します。履歴に残したくない文章は標準入力から渡してください。上限はUTF-8で1 MiBです。
 
 ## 設定と更新
 
@@ -116,7 +141,7 @@ make check
 make run
 ```
 
-`make engine` は音声エンジンを取得し、モデルがない場合だけ標準版をダウンロードします。軽量版を使う場合は初回に `NEE_MODEL=nano make engine` を実行します。手持ちのモデルを使う場合は先に上記のフォルダに置いてください。
+`make engine` は音声エンジンを取得し、モデルがない場合だけNanoをダウンロードします。Standardを使う場合は初回に `NEE_MODEL=full make engine` を実行します。手持ちのモデルを使う場合は先に上記のフォルダに置いてください。
 
 `make run` は開発版を起動します。`make install` は既存の `/Applications/nee.app` を開発版に置き換えます。
 
@@ -137,8 +162,10 @@ docker compose run --rm --service-ports dev bun run dev
 
 ## ライセンスとクレジット
 
-音声認識エンジンには[CrispASR](https://github.com/CrispStrobe/CrispASR)を使っています。推奨モデルは[Cohere Transcribe 2](https://huggingface.co/CohereLabs/cohere-transcribe-2.0)とCohere Transcribe 2 Nanoです。
+nee. 本体は [MIT](LICENSE) で公開しています。音声認識エンジンやモデルなどには、それぞれの[第三者ライセンス](THIRD_PARTY_NOTICES.md)が適用されます。
 
-読み上げには [chibi-tts](https://github.com/simulacra-inc/chibi-tts)、[chibi-yomi](https://github.com/simulacra-inc/chibi-yomi)、[chibi-runtime](https://github.com/simulacra-inc/chibi-runtime) を使っています。
+音声認識には [CrispASR](https://github.com/CrispStrobe/CrispASR) を使います。[Cohere Transcribe 2 Nano](https://huggingface.co/CohereLabs/cohere-transcribe-2.0-nano) と [Standard](https://huggingface.co/CohereLabs/cohere-transcribe-2.0) は、選んだモデルのGGUF版を別途ダウンロードします。
 
-[MIT](LICENSE) · [第三者ライセンス](THIRD_PARTY_NOTICES.md)
+読み上げには [chibi-tts](https://github.com/simulacra-inc/chibi-tts)、[chibi-yomi](https://github.com/simulacra-inc/chibi-yomi)、[chibi-runtime](https://github.com/simulacra-inc/chibi-runtime) を同梱しています。chibi-tts に追加学習で nee の声を加え、4ビットに量子化しました。
+
+Cohere の上記2モデルと chibi の各コンポーネントには [Apache License 2.0](Assets/Chibi/LICENSE) が適用されます。

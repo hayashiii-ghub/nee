@@ -17,10 +17,12 @@ extension ReadingWorker {
 @MainActor
 final class ReadingPlayback {
     enum Outcome { case finished, interrupted, failed }
+    static let volumeRange: ClosedRange<Float> = 0...1.5
 
     private let worker: any ReadingWorker
     private let synthesize: (String, @escaping (Result<Data, Error>) -> Void) -> Void
     private let rate: Float
+    private let volume: Float
     private let engine: AVAudioEngine
     private let player = AVAudioPlayerNode()
     private var configurationObserver: NSObjectProtocol?
@@ -40,9 +42,9 @@ final class ReadingPlayback {
         synthesize = { worker.synthesize($0, voice: voice, receive: $1) }
         self.engine = engine
         self.rate = rate
+        self.volume = min(Self.volumeRange.upperBound, max(0, volume))
         japaneseText = pronunciations.map { JapaneseReadingText(text, pronunciations: $0) }
         remaining = pronunciations == nil ? text[...] : ""
-        player.volume = volume
     }
 
     func play(completion: @escaping (Outcome) -> Void) {
@@ -113,7 +115,7 @@ final class ReadingPlayback {
         generating = false
         do {
             let buffer = try ReadingAudio.pcm16(response.get(), sampleRate: worker.sampleRate)
-            if !started { try prepare(buffer.format) }
+            if !started { try prepare(sampleRate: buffer.format.sampleRate) }
             guard engine.isRunning else { finish(.interrupted); return }
             guard player.outputFormat(forBus: 0).sampleRate == buffer.format.sampleRate else {
                 throw CocoaError(.fileReadCorruptFile)
@@ -130,20 +132,28 @@ final class ReadingPlayback {
 
     // Match the pill's 20 Hz meter to audible playback.
     private func schedule(_ buffer: AVAudioPCMBuffer) throws {
+        let format = player.outputFormat(forBus: 0)
         let count = Int(buffer.frameLength)
         let step = Int(buffer.format.sampleRate / 20)
-        for start in stride(from: 0, to: count, by: step) {
+        // Keep the pill responsive to the original voice even when playback is muted or compressed.
+        let meters = stride(from: 0, to: count, by: step).map { start -> Float in
+            var peak: Float = 0
+            vDSP_maxmgv(buffer.floatChannelData![0] + start, 1, &peak, vDSP_Length(min(step, count - start)))
+            return min(1, peak * 3)
+        }
+        ReadingAudio.levelSpeech(buffer)
+        for (index, meter) in meters.enumerated() {
+            let start = index * step
             let size = min(step, count - start)
             let frames = AVAudioFrameCount(size)
-            guard let part = AVAudioPCMBuffer(pcmFormat: buffer.format, frameCapacity: frames) else {
+            guard let part = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: frames) else {
                 throw CocoaError(.fileReadUnknown)
             }
             part.frameLength = frames
-            let samples = part.floatChannelData![0]
-            samples.update(from: buffer.floatChannelData![0] + start, count: size)
-            var peak: Float = 0
-            vDSP_maxmgv(samples, 1, &peak, vDSP_Length(size))
-            let meter = min(1, peak * 3)
+            let samples = buffer.floatChannelData![0] + start
+            for channel in 0..<Int(format.channelCount) {
+                part.floatChannelData![channel].update(from: samples, count: size)
+            }
             player.scheduleBuffer(part, completionCallbackType: .dataPlayedBack) { [weak self] _ in
                 DispatchQueue.main.async { [weak self] in
                     // An already played buffer can report completion just after pause.
@@ -183,7 +193,13 @@ final class ReadingPlayback {
         return part
     }
 
-    private func prepare(_ format: AVAudioFormat) throws {
+    private func prepare(sampleRate: Double) throws {
+        // The mixer's automatic mono pan attenuates each ear on some stereo outputs.
+        let outputFormat = engine.isInManualRenderingMode ? engine.manualRenderingFormat : engine.outputNode.inputFormat(forBus: 0)
+        guard let format = AVAudioFormat(standardFormatWithSampleRate: sampleRate,
+                                         channels: outputFormat.channelCount == 2 ? 2 : 1) else {
+            throw CocoaError(.featureUnsupported)
+        }
         func connect(_ node: AVAudioNode, to destination: AVAudioNode) throws {
             #if compiler(>=6.4)
             if #available(macOS 27, *) {
@@ -194,21 +210,49 @@ final class ReadingPlayback {
             engine.connect(node, to: destination, format: format)
         }
         engine.attach(player)
+        var output: AVAudioNode = player
         if rate != AVSpeechUtteranceDefaultSpeechRate {
             let tempo = AVAudioUnitTimePitch()
             tempo.rate = rate / AVSpeechUtteranceDefaultSpeechRate
             tempo.overlap = 16
             engine.attach(tempo)
             try connect(player, to: tempo)
-            try connect(tempo, to: engine.mainMixerNode)
-        } else {
-            try connect(player, to: engine.mainMixerNode)
+            output = tempo
         }
+        // Time stretching can introduce new peaks, so the limiter must come last.
+        let limiter = AVAudioUnitEffect(audioComponentDescription: AudioComponentDescription(
+            componentType: kAudioUnitType_Effect, componentSubType: kAudioUnitSubType_PeakLimiter,
+            componentManufacturer: kAudioUnitManufacturer_Apple, componentFlags: 0, componentFlagsMask: 0))
+        engine.attach(limiter)
+        try connect(output, to: limiter)
+        try connect(limiter, to: engine.mainMixerNode)
+        try configureGain(limiter)
         configurationObserver = NotificationCenter.default.addObserver(
             forName: .AVAudioEngineConfigurationChange, object: engine, queue: nil
         ) { [weak self] _ in
             DispatchQueue.main.async { [weak self] in self?.finish(.interrupted) }
         }
         try engine.start()
+    }
+
+    private func configureGain(_ limiter: AVAudioUnitEffect) throws {
+        // Keep the limiter independent of the slider so increasing volume never reduces a loud passage.
+        let maximum = Self.volumeRange.upperBound
+        let headroomDB: Float = 1
+        engine.mainMixerNode.outputVolume = volume / maximum * pow(10, -headroomDB / 20)
+        func configure(_ unit: AUAudioUnit) throws {
+            guard let parameters = unit.parameterTree,
+                  let gain = parameters.parameter(withAddress: AUParameterAddress(kLimiterParam_PreGain)),
+                  let attack = parameters.parameter(withAddress: AUParameterAddress(kLimiterParam_AttackTime)) else {
+                throw CocoaError(.featureUnsupported)
+            }
+            // Short lookahead can over-attenuate sustained tones at 1.5×.
+            attack.value = 0.03
+            gain.value = 4 + headroomDB + 20 * log10(maximum)
+        }
+        #if compiler(>=6.4)
+        if #available(macOS 27, *) { return try limiter.withAUAudioUnit { try configure($0) } }
+        #endif
+        try configure(limiter.auAudioUnit)
     }
 }

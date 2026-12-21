@@ -9,7 +9,7 @@ struct DashboardView: View {
     let shortcut: AppShortcut
     let readingShortcut: AppShortcut
     let reader: ReadAloud
-    let downloads: ModelDownloads
+    let dictationDownload: ModelDownload
     let menuBar: MenuBarPreference
     let updates: AppUpdateController
     let navigation: SettingsNavigation<DashboardPanel.Details>
@@ -19,6 +19,7 @@ struct DashboardView: View {
     @State private var statusNote: String?
     @State private var phase: PillPhase = .idle
     @State private var engineState: Engine.Readiness?
+    @StateObject private var tools = AgentToolsController()
 
     var body: some View {
         // Changing permissions in System Settings doesn't notify nee.
@@ -30,13 +31,13 @@ struct DashboardView: View {
             )
             DashboardPanel(model: model, status: status, statusNote: statusNote,
                            shortcut: shortcut, readingShortcut: readingShortcut, reader: reader, dictionary: reader.dictionary,
-                           dictationDownload: downloads.dictation, readingDownload: downloads.reading,
-                           menuBar: menuBar, updates: updates,
+                           dictationDownload: dictationDownload, menuBar: menuBar, updates: updates, tools: tools,
                            navigation: navigation, onClose: onClose)
         }
         .task {
             while !Task.isCancelled {
                 engineState = await engine.readiness()
+                dictationDownload.refresh(active: engine.currentModel)
                 try? await Task.sleep(for: .seconds(2))
             }
         }
@@ -71,9 +72,9 @@ struct DashboardPanel: View {
     @ObservedObject var reader: ReadAloud
     @ObservedObject var dictionary: SpeechDictionary
     @ObservedObject var dictationDownload: ModelDownload
-    let readingDownload: ModelDownload
     @ObservedObject var menuBar: MenuBarPreference
     @ObservedObject var updates: AppUpdateController
+    @ObservedObject var tools: AgentToolsController
     @ObservedObject var navigation: SettingsNavigation<Details>
     let onClose: () -> Void
 
@@ -82,6 +83,7 @@ struct DashboardPanel: View {
         case shortcut = "Shortcuts"
         case customize = "Customize"
         case dictionary = "Dictionary"
+        case agents = "AI Tools"
         case about = "About nee."
     }
 
@@ -126,10 +128,15 @@ struct DashboardPanel: View {
             case .dictionary:
                 let count = dictionary.customTerms.count
                 Text(count == 1 ? "1 custom word" : "\(count) custom words")
+            case .agents: Text(tools.summary)
             case .about: AboutVersion(updates: updates)
             }
-        } actions: { _ in
-            EmptyView()
+        } actions: { page in
+            if page == .agents {
+                Button(action: tools.refresh) { Image(systemName: "arrow.clockwise") }
+                    .disabled(tools.busy)
+                    .accessibilityLabel("Check AI Tools").help("Check AI Tools")
+            }
         } detail: { page in
             switch page {
             case .status: statusSection
@@ -138,8 +145,9 @@ struct DashboardPanel: View {
                 shortcutSettings(readingShortcut, detail: "Press again to stop reading.")
             case .customize:
                 PillColorSettings()
-                ReadingSettings(reader: reader, download: readingDownload, shortcut: readingShortcut.binding, status: status)
+                ReadingSettings(reader: reader, shortcut: readingShortcut.binding, status: status)
             case .dictionary: DictionarySettings(dictionary: dictionary)
+            case .agents: AgentToolsView(tools: tools).onAppear { tools.refresh() }
             case .about:
                 AppAbout(updates: updates, helpURL: NeeApplication.helpURL,
                          releasesURL: URL(string: "https://github.com/hayashiii-ghub/nee/releases")!) {
@@ -147,6 +155,7 @@ struct DashboardPanel: View {
                 }
             }
         }
+        .onAppear { tools.refresh() }
     }
 
     private var shortcutSummary: some View {
@@ -183,18 +192,7 @@ struct DashboardPanel: View {
             PreferenceRow(status.summary.title, detail: status.summary.detail) { pillPreview }
         }
         PreferenceGroup {
-            switch status.engine {
-            case .modelMissing:
-                ModelDownloadRow(download: dictationDownload)
-            case .unavailable, .stopped:
-                PreferenceRow("Speech model", detail: status.engine?.rawValue, isWarning: true) {
-                    statusAction(.setup)
-                }
-            default:
-                PreferenceRow("Speech model") {
-                    Text(status.engine?.rawValue ?? "Checking…").foregroundStyle(.secondary)
-                }
-            }
+            ModelDownloadRow(download: dictationDownload, status: status)
             PreferenceRow("Microphone") {
                 switch status.microphone {
                 case .notDetermined:
@@ -245,7 +243,7 @@ struct DashboardPanel: View {
             if dictationDownload.percent != nil {
                 return "You can close Settings. The download will continue while nee. is running."
             }
-            return "We recommend Standard. Choose Lightweight to save space. Audio stays on this Mac."
+            return "Start with Nano for speed or choose Standard for accuracy. Audio stays on this Mac."
         }
         return status.microphone == .authorized ? status.summary.detail
             : "Speech stays on this Mac. Allow microphone access to dictate."

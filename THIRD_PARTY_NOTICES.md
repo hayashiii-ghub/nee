@@ -1,5 +1,35 @@
 # Third-Party Notices
 
+## AI tool marks
+
+The Codex, Claude and Gemini marks in `Assets/AgentMarks` come from
+[CodexBar](https://github.com/steipete/CodexBar) via ato?. The Grok mark
+was redrawn for ato? from a user-provided reference to the Grok Bot icon.
+The names and marks belong to their respective owners. No affiliation or
+endorsement is implied.
+
+MIT License
+
+Copyright (c) 2026 Peter Steinberger
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
 ## Sparkle
 
 Source: <https://github.com/sparkle-project/Sparkle>
@@ -62,12 +92,13 @@ SOFTWARE.
 
 ## Cohere Transcribe 2 and Nano
 
-Source: <https://huggingface.co/CohereLabs/cohere-transcribe-2.0>
+The app downloads the selected speech recognition model separately from cstr on
+Hugging Face. Both the original Cohere models and the GGUF conversions use the
+[Apache License 2.0](https://www.apache.org/licenses/LICENSE-2.0). A copy is
+included in `Contents/Resources/Chibi/LICENSE`.
 
-Nano: <https://huggingface.co/CohereLabs/cohere-transcribe-2.0-nano>
-
-The app downloads the selected GGUF model separately from cstr on Hugging Face.
-Cohere licenses both models under the Apache License 2.0.
+- Nano · [Cohere model](https://huggingface.co/CohereLabs/cohere-transcribe-2.0-nano) · [cstr GGUF](https://huggingface.co/cstr/cohere-transcribe-2.0-nano-GGUF/blob/9a191d6b52e9f34aeb69411cb801c0ec4931f857/cohere-transcribe-2-nano-q8_0.gguf)
+- Standard · [Cohere model](https://huggingface.co/CohereLabs/cohere-transcribe-2.0) · [cstr GGUF](https://huggingface.co/cstr/cohere-transcribe-2.0-GGUF/blob/2965d8452a2b9f951439f66bc287ec469a4118af/cohere-transcribe-2-q8_0.gguf)
 
 ## chibi-tts, chibi-yomi and chibi-runtime
 
@@ -77,12 +108,15 @@ and a modified [chibi-tts model](https://huggingface.co/simulacra-inc/chibi-tts/
 from simulacra-inc. The Apache License 2.0 for these components is included in
 `Contents/Resources/Chibi/LICENSE`.
 
-- `bright-110240-q4.gguf` was fine-tuned with locally generated
+- **Modified model** · hayashiii fine-tuned chibi-tts with locally generated
   [Irodori-TTS v5 Small PDD 4step](https://huggingface.co/dena-ai/Irodori-TTS-v5-Small-PDD-4step)
-  samples to add the Bright voice, then converted to int4. Bright is displayed as nee,
-  and the original voices mio and yamato as nene and neo.
-- `reader.js` bundles the runtime with nee.'s offline WebKit entry point.
-  `yomi-int4.gguf` provides the Japanese readings with `words.tsv`.
+  samples to add the Bright voice, then applied 4-bit quantization. The
+  `general.description` field in `bright-110240-q4.gguf` records these changes.
+  The app displays Bright as nee, mio as nene and yamato as neo.
+- **Modified JavaScript** · hayashiii bundled chibi-runtime 0.2.0 with an offline
+  WebKit entry point for nee. The first line of `reader.js` identifies this change.
+- The app includes the original chibi-yomi weights (renamed `yomi-int4.gguf`),
+  `words.tsv`, `chibi_tts_bg.wasm` and `chibi_yomi_bg.wasm` without modification.
 
 ## Typefaces
 

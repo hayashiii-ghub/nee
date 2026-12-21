@@ -35,12 +35,10 @@ enum SelectedText {
 final class ReadAloud: NSObject, ObservableObject, AVSpeechSynthesizerDelegate {
     enum State { case idle, playing, paused }
 
-    @Published var voiceID: String {
-        didSet {
-            defaults.set(voiceID, forKey: "readingVoice")
-            updateWorker()
-        }
-    }
+    static let rateRange = (AVSpeechUtteranceDefaultSpeechRate * 0.7)...(AVSpeechUtteranceDefaultSpeechRate * 1.5)
+    let volumeRange: ClosedRange<Float>
+
+    @Published var voiceID: String { didSet { defaults.set(voiceID, forKey: "readingVoice") } }
     @Published var rate: Float { didSet { defaults.set(rate, forKey: "readingRate") } }
     @Published var volume: Float { didSet { defaults.set(volume, forKey: "readingVolume") } }
     let dictionary: SpeechDictionary
@@ -51,14 +49,12 @@ final class ReadAloud: NSObject, ObservableObject, AVSpeechSynthesizerDelegate {
     var isReading: Bool { state != .idle }
     var isPaused: Bool { state == .paused }
     @Published private(set) var voices: [AVSpeechSynthesisVoice] = []
-    @Published private(set) var irodoriVoices: [IrodoriVoice] = []
 
     var canStart: () -> Bool = { true }
     var onStateChange: (State) -> Void = { _ in }
     var onWord: () -> Void = {}
     var onFailure: (String) -> Void = { _ in }
     var playbackLevel: Float { playback?.level ?? 0 }
-    private let worker: IrodoriWorker
     private let chibi: ChibiWorker?
     private var playback: ReadingPlayback?
     private let defaults: UserDefaults
@@ -90,25 +86,23 @@ final class ReadAloud: NSObject, ObservableObject, AVSpeechSynthesizerDelegate {
         }
     }
 
-    init(defaults: UserDefaults = .standard, irodoriFolder: URL? = nil, chibiFolder: URL? = ChibiWorker.directory) {
-        worker = IrodoriWorker(folder: irodoriFolder ?? IrodoriWorker.directory)
+    init(defaults: UserDefaults = .standard, chibiFolder: URL? = ChibiWorker.directory) {
         chibi = ChibiWorker(folder: chibiFolder)
         synthesizer = chibi == nil ? AVSpeechSynthesizer() : nil
         self.defaults = defaults
         voiceID = defaults.string(forKey: "readingVoice") ?? ""
         dictionary = SpeechDictionary(defaults: defaults, builtIns: chibi == nil ? [:] : Pronunciations.voiceNames)
-        rate = defaults.object(forKey: "readingRate") as? Float ?? AVSpeechUtteranceDefaultSpeechRate
-        volume = defaults.object(forKey: "readingVolume") as? Float ?? 1
+        let savedRate = defaults.object(forKey: "readingRate") as? Float ?? AVSpeechUtteranceDefaultSpeechRate
+        rate = min(Self.rateRange.upperBound, max(Self.rateRange.lowerBound, savedRate))
+        volumeRange = chibi == nil ? 0...1 : ReadingPlayback.volumeRange
+        let savedVolume = defaults.object(forKey: "readingVolume") as? Float ?? 1
+        volume = min(volumeRange.upperBound, max(0, savedVolume))
         super.init()
         synthesizer?.delegate = self
     }
 
     var voice: AVSpeechSynthesisVoice? {
         voices.first { $0.identifier == voiceID }
-    }
-
-    var irodoriVoice: IrodoriVoice? {
-        irodoriVoices.first { $0.id == voiceID }
     }
 
     var chibiVoices: [ChibiVoice] { chibi == nil ? [] : ChibiVoice.allCases }
@@ -119,35 +113,22 @@ final class ReadAloud: NSObject, ObservableObject, AVSpeechSynthesizerDelegate {
         return ChibiVoice.allCases.first { $0.id == voiceID } ?? .bright
     }
 
-    var selectedVoiceID: String { chibiVoice?.id ?? irodoriVoice?.id ?? voice?.identifier ?? "" }
-    var voiceName: String { chibiVoice?.label ?? irodoriVoice?.label ?? voice?.name ?? "Automatic" }
-    private var usesJapaneseVoice: Bool { chibiVoice != nil || irodoriVoice != nil }
-
-    private func updateWorker() {
-        if let chibi {
-            chibi.start()
-            return
-        }
-        if irodoriVoice != nil {
-            try? worker.start()
-        } else {
-            worker.shutdown()
-        }
-    }
+    var selectedVoiceID: String { chibiVoice?.id ?? voice?.identifier ?? "" }
+    var voiceName: String { chibiVoice?.label ?? voice?.name ?? "Automatic" }
 
     func refreshVoices() {
-        if chibi == nil {
-            irodoriVoices = worker.isInstalled ? IrodoriVoice.allCases : []
+        if let chibi {
+            chibi.start()
+        } else {
             voices = AVSpeechSynthesisVoice.speechVoices().sorted {
                 $0.name.localizedStandardCompare($1.name) == .orderedAscending
             }
         }
-        updateWorker()
     }
 
     func preview(_ sampleVoice: ChibiVoice? = nil) {
         guard !isReading || previewVoice != nil else { return }
-        let language = usesJapaneseVoice ? "ja-JP" : voice?.language ?? AVSpeechSynthesisVoice.currentLanguageCode()
+        let language = chibi != nil ? "ja-JP" : voice?.language ?? AVSpeechSynthesisVoice.currentLanguageCode()
         let sample = language.hasPrefix("ja")
             ? "選んだ文章を、この声で読み上げます。"
             : "Here’s how your text will sound with this voice."
@@ -159,6 +140,11 @@ final class ReadAloud: NSObject, ObservableObject, AVSpeechSynthesizerDelegate {
         start(text, preview: nil)
     }
 
+    // Check and start on the main actor. A separate status request can race another speaker.
+    func speakIfIdle(_ text: String) -> Bool {
+        !isReading && speak(text)
+    }
+
     private func start(_ text: String, preview: ChibiVoice?) -> Bool {
         let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty, canStart() else { return false }
@@ -168,7 +154,8 @@ final class ReadAloud: NSObject, ObservableObject, AVSpeechSynthesizerDelegate {
             : trimmed
         let speech = AVSpeechUtterance(string: textToRead)
         speech.rate = rate
-        speech.volume = volume
+        // AVSpeechUtterance only accepts 0...1. The bundled voices have their own gain stage.
+        speech.volume = min(volume, 1)
 
         cancelCurrent()
         current = speech
@@ -179,35 +166,22 @@ final class ReadAloud: NSObject, ObservableObject, AVSpeechSynthesizerDelegate {
         } else {
             let language = NLLanguageRecognizer.dominantLanguage(for: String(textToRead.prefix(512)))?.rawValue
             speech.voice = voice ?? AVSpeechSynthesisVoice(language: language)
-            if Self.isJapanese(textToRead, language: language), let irodoriVoice {
-                play(speech, worker: worker, voice: irodoriVoice)
-            } else {
-                synthesizer?.speak(speech)
-            }
+            synthesizer?.speak(speech)
         }
         return true
     }
 
-    private func play<Worker: ReadingWorker>(_ speech: AVSpeechUtterance, worker: Worker, voice: Worker.Voice) {
+    private func play(_ speech: AVSpeechUtterance, worker: ChibiWorker, voice: ChibiVoice) {
         let audio = ReadingPlayback(worker: worker, voice: voice, text: speech.speechString,
-                                    rate: speech.rate, volume: speech.volume,
-                                    pronunciations: chibi == nil ? nil : Pronunciations(words: dictionary.readings))
+                                    rate: speech.rate, volume: volume,
+                                    pronunciations: Pronunciations(words: dictionary.readings))
         playback = audio
-        audio.play { [weak self, weak audio] outcome in
+        audio.play { [weak self] outcome in
             guard let self, current === speech else { return }
             playback = nil
-            // Only retry before playback starts, so a failed phrase never repeats earlier sentences.
-            if outcome == .failed, audio?.started == false, let synthesizer {
-                synthesizer.speak(speech)
-            } else {
-                endReading()
-                if outcome == .failed { onFailure("Couldn’t finish reading") }
-            }
+            endReading()
+            if outcome == .failed { onFailure("Couldn’t finish reading") }
         }
-    }
-
-    private static func isJapanese(_ text: String, language: String?) -> Bool {
-        language == "ja" || text.prefix(512).unicodeScalars.contains { (0x3040...0x30FF).contains($0.value) }
     }
 
     private func cancelCurrent() {
@@ -250,7 +224,6 @@ final class ReadAloud: NSObject, ObservableObject, AVSpeechSynthesizerDelegate {
     func shutdown() {
         stop()
         chibi?.shutdown()
-        worker.shutdown()
     }
 
     private func endReading() {

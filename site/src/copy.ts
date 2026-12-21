@@ -58,7 +58,7 @@ export const siteCopy = {
     installNote: `Unzip the download and drag ${appName} to Applications. Not notarized by Apple. macOS may ask for approval on first launch.`,
     modelTitle: "Install a model",
     modelNote:
-      "For dictation, we recommend Cohere Transcribe 2 or Cohere Transcribe 2 Nano. Skip this step if you only want to listen.",
+      "For dictation, we recommend Cohere Transcribe 2 Nano. It’s fast and lightweight, and you can switch models later. Skip this step if you only want to listen.",
     guideLabel: "User guide",
   },
   ja: {
@@ -111,7 +111,7 @@ export const siteCopy = {
     installNote: `ZIPを開き、${appName} を「アプリケーション」に移します。Apple未公証のため、初回起動時に確認が出る場合があります。`,
     modelTitle: "モデルを入れる",
     modelNote:
-      "文字起こしには Cohere Transcribe 2 または Cohere Transcribe 2 Nano がおすすめです。読み上げだけなら不要です。",
+      "音声入力には、軽くて速い Cohere Transcribe 2 Nano がおすすめです。モデルは後から変更できます。読み上げだけなら不要です。",
     guideLabel: "使い方",
   },
 } as const;

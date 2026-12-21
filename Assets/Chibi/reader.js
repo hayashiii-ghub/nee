@@ -1,3 +1,4 @@
+/*! Modified by hayashiii for nee. Bundled simulacra-inc/chibi-runtime 0.2.0 (Apache-2.0) with an offline WebKit entry point. See LICENSE. */
 (() => {
   var __esm = (fn, res, err) => () => {
     if (fn)

@@ -68,8 +68,15 @@ struct Transcriber {
     }
 }
 
-enum Paster {
+@MainActor
+struct Paster {
     enum Result { case sent, copied, failed }
+
+    private let pasteboard: NSPasteboard
+
+    init(pasteboard: NSPasteboard = .general) {
+        self.pasteboard = pasteboard
+    }
 
     static func openPermissionSettings() {
         let options = [kAXTrustedCheckOptionPrompt.takeUnretainedValue() as String: true] as CFDictionary
@@ -79,20 +86,35 @@ enum Paster {
         }
     }
 
-    static func paste(_ text: String) -> Result {
-        let pasteboard = NSPasteboard.general
-        pasteboard.clearContents()
-        guard pasteboard.setString(text, forType: .string) else { return .failed }
+    private nonisolated static func pasteCommand() -> (() -> Void)? {
         guard AXIsProcessTrusted(),
               let source = CGEventSource(stateID: .combinedSessionState),
               let down = CGEvent(keyboardEventSource: source, virtualKey: CGKeyCode(kVK_ANSI_V), keyDown: true),
               let up = CGEvent(keyboardEventSource: source, virtualKey: CGKeyCode(kVK_ANSI_V), keyDown: false)
-        else { return .copied }
+        else { return nil }
 
-        for event in [down, up] {
-            event.flags = .maskCommand
-            event.post(tap: .cghidEventTap)
+        return {
+            for event in [down, up] {
+                event.flags = .maskCommand
+                event.post(tap: .cghidEventTap)
+            }
         }
+    }
+
+    func paste(_ text: String, sendPaste: (() -> Void)? = Paster.pasteCommand()) -> Result {
+        guard let sendPaste else {
+            pasteboard.clearContents()
+            return pasteboard.setString(text, forType: .string) ? .copied : .failed
+        }
+
+        // Ask clipboard managers to skip automatic pastes even though the text stays available for ⌘V.
+        let item = NSPasteboardItem()
+        guard item.setString(text, forType: .string),
+              item.setData(Data(), forType: .init("org.nspasteboard.TransientType")) else { return .failed }
+
+        let change = pasteboard.prepareForNewContents(with: .currentHostOnly)
+        guard pasteboard.writeObjects([item]), pasteboard.changeCount == change else { return .failed }
+        sendPaste()
         return .sent
     }
 }
