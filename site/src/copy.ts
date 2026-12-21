@@ -58,7 +58,7 @@ export const siteCopy = {
     installNote: `Unzip the download and drag ${appName} to Applications. Not notarized by Apple. macOS may ask for approval on first launch.`,
     modelTitle: "Install a model",
     modelNote: "For dictation, we recommend Cohere Transcribe 2 or Cohere Transcribe 2 Nano.",
-    guideLabel: "User guide ↗",
+    guideLabel: "User guide",
   },
   ja: {
     meta: {
@@ -111,6 +111,6 @@ export const siteCopy = {
     modelTitle: "モデルを入れる",
     modelNote:
       "文字起こしには Cohere Transcribe 2 または Cohere Transcribe 2 Nano がおすすめです。",
-    guideLabel: "使い方 ↗",
+    guideLabel: "使い方",
   },
 } as const;
