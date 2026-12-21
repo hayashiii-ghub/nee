@@ -9,6 +9,7 @@ enum ReadingCommand: Equatable {
     case status
 
     static let usage = """
+    nee --help     Show help for all commands
     nee speak "Text to read aloud"
     nee speak -    Read UTF-8 text from standard input
     nee speak --if-idle -    Read from stdin only when idle (reading or skipped)
@@ -18,6 +19,7 @@ enum ReadingCommand: Equatable {
     nee status     Show the current activity
     \(AgentTools.usage)
     """
+    private static let helpFlags = ["--help", "-h"]
     private static let name = "work.hayashigoto.nee.reading.\(getuid())"
     private static let limit = 1_048_576
 
@@ -29,7 +31,7 @@ enum ReadingCommand: Equatable {
         case ["status"]: self = .status
         default:
             let ifIdle = arguments.count == 3 && arguments[1] == "--if-idle"
-            guard arguments.first == "speak", let value = arguments.last,
+            guard arguments.first == "speak", let value = arguments.last, !Self.helpFlags.contains(value),
                   ifIdle || (arguments.count == 2 && value != "--if-idle") else { return nil }
             let data = value == "-" ? input() : Data(value.utf8)
             guard data.count <= Self.limit, let text = String(data: data, encoding: .utf8),
@@ -40,14 +42,15 @@ enum ReadingCommand: Equatable {
 
     static func runIfRequested(_ arguments: [String], portName: String = name) -> Int32? {
         guard let verb = arguments.first else { return nil }
-        if verb == "ai-tools" { return AgentTools.run(arguments) }
-        if verb == "--help" || verb == "-h" { print(usage); return 0 }
         // Launch Services may pass its own options when opening the menu bar app.
-        guard !verb.hasPrefix("-") else { return nil }
+        guard !verb.hasPrefix("-") || helpFlags.contains(verb) else { return nil }
+        if arguments.contains(where: helpFlags.contains) { print(usage); return 0 }
+        if verb == "ai-tools" { return AgentTools.run(arguments) }
         guard let command = Self(arguments: arguments, input: {
             FileHandle.standardInput.readData(ofLength: limit + 1)
         }) else {
-            return error("Expected nonempty UTF-8 text up to 1 MiB.\n\(usage)")
+            let message = verb == "speak" ? "Expected nonempty UTF-8 text up to 1 MiB." : "Unknown command or arguments."
+            return error("\(message)\n\(usage)")
         }
         guard let remote = CFMessagePortCreateRemote(nil, portName as CFString) else {
             return error("Open nee. before using this command.")
