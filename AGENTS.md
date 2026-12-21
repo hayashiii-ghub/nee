@@ -11,6 +11,12 @@ Keep user instructions in `README.md` and repository rules here. Ask before addi
 - All builds ship the three offline Japanese voices (nee, nene, neo) in `Assets/Chibi/`. Keep checksums in `script/build_and_run.sh` and third-party notices in sync. Rebuild the runtime with `script/prepare_chibi.sh` when `script/chibi.js` changes. Verify the archive with the shipped assets, not local development paths.
 - `make run` and `make install` stop running copies. Without the login Keychain certificate `nee Code Signing`, these builds fall back to ad-hoc signing and macOS grants can reset. Preserve the certificate and never log or export private keys.
 
+## AI Tools
+
+- Bundle `skills/nee-speak/SKILL.md` and the four marks with the app. Each setup owns only its skill and receipt. Preserve custom files, links, hooks, permissions, other clients and existing CLI links. Never enable speech globally.
+- Use the selected app's executable, e.g. `/Applications/nee.app/Contents/MacOS/nee ai-tools check codex`. Clients are `codex`, `claude`, `grok` and `antigravity`. Use `setup` or `disconnect` only on request. Check again and start a new chat. Installed files alone do not confirm agent invocation.
+- Keep `speak --if-idle -` atomic on the main actor. Preserve replacement for ordinary `speak`. Test setup with a temporary home and playback at zero volume.
+
 ## Development
 
 - Use Xcode on macOS 26+ and the Makefile. The UI is in English. Keep `Sources/Nee/Shared` identical to the hand-mirrored copies in cc: and ato?. Reuse the shared controls. Run `make check` for tests, script syntax and the comparison with a sibling cc: checkout.

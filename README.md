@@ -77,20 +77,36 @@ Macを操作できるAIに任せる場合は、次の文を渡してください
 
 声の名前の読み方は「Dictionary」の「Built-in voice names」で変更できます。「Reset」→「Save」で標準の読みに戻せます。
 
-### ターミナルやAIから読み上げる
+### AIに声で報告してもらう
+
+「AI Tools」で使いたいAIの「Set Up」を押します。Codex、Claude Code、Grok Build、Antigravity に対応しています。選んだAIに `nee-speak` スキルを追加します。nee. は起動したまま、各AIで新しい会話を開いて頼んでください。
+
+| 頼み方 | 読み上げる内容 |
+| --- | --- |
+| この会話では報告もneeで | 完了報告の要点と、返事が必要な質問 |
+| 質問だけにして | 作業を進めるために必要な質問 |
+| 今の説明をneeで読んで | 指定した内容を一度だけ |
+| もう声はいらない | 以後の読み上げを終了 |
+
+読み上げの指定はその会話だけに適用します。AIがこのMacでコマンドを実行できる必要があります。録音、文字起こし、読み上げ、一時停止の間は音声を省き、あとから再生しません。返答はテキストにも残ります。
+
+「Update」でスキルを更新し、「…」→「Disconnect」で解除できます。自分で編集したスキルは上書きしません。
+
+### ターミナルから読み上げる
 
 nee. を起動して、同梱の実行ファイルに文章を渡します。マイクとアクセシビリティの許可は不要です。
 
 ```sh
 /Applications/nee.app/Contents/MacOS/nee speak "確認が終わりました。"
 printf '%s' "次の作業に進みますか？" | /Applications/nee.app/Contents/MacOS/nee speak -
+printf '%s' "確認が終わりました。" | /Applications/nee.app/Contents/MacOS/nee speak --if-idle -
 /Applications/nee.app/Contents/MacOS/nee pause
 /Applications/nee.app/Contents/MacOS/nee resume
 /Applications/nee.app/Contents/MacOS/nee status
 /Applications/nee.app/Contents/MacOS/nee stop
 ```
 
-`speak` は受け付けた時点で戻り、次の文章は前の読み上げを置き換えます。音声入力中・文字起こし中は受け付けません。履歴に残したくない文章は標準入力から渡してください。上限はUTF-8で1 MiBです。
+`speak` は受け付けた時点で戻り、次の文章は前の読み上げを置き換えます。音声入力中・文字起こし中は受け付けません。`--if-idle` を付けると待機中だけ受け付け、結果を `reading`（受付）または `skipped`（見送り）で返します。履歴に残したくない文章は標準入力から渡してください。上限はUTF-8で1 MiBです。
 
 ## 設定と更新
 

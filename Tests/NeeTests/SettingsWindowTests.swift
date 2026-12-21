@@ -126,6 +126,9 @@ struct SettingsWindowTests {
         defer { downloads.stopForQuit() }
         reader.refreshVoices()
         let menu = MenuBarPreference(defaults: defaults)
+        let agentFixture = try AgentToolsFixture(in: root.appendingPathComponent("agents"))
+        let tools = AgentToolsController(installer: agentFixture.installer)
+        #expect(tools.marks.count == AgentClient.allCases.count)
         let navigation = SettingsNavigation<DashboardPanel.Details>(defaults: defaults)
         let model = PillModel()
         let missing = DictationStatus(phase: .idle, engine: .modelMissing, microphone: .notDetermined, canPaste: false)
@@ -136,7 +139,7 @@ struct SettingsWindowTests {
             DashboardPanel(model: model, status: status, statusNote: nil, shortcut: shortcut,
                            readingShortcut: readingShortcut, reader: reader, dictionary: reader.dictionary,
                            dictationDownload: downloads.dictation, readingDownload: downloads.reading, menuBar: menu,
-                           updates: updates, navigation: navigation, onClose: close).defaultAppStorage(defaults)
+                           updates: updates, tools: tools, navigation: navigation, onClose: close).defaultAppStorage(defaults)
         }
         controller.show()
         let window = try #require(NSApp.windows.first { $0.delegate === controller })
@@ -235,6 +238,23 @@ struct SettingsWindowTests {
                     try render("reading-irodori")
                     reader.voiceID = ""
                 }
+            }
+            if navigation.page == .agents {
+                #expect(tools.summary == "Set Up")
+                try render("ai-tools")
+                for client in AgentClient.allCases { await tools.change(.setup, for: client) }
+                try await settle()
+                #expect(tools.summary == "4 installed")
+                #expect(!tools.failed)
+                try render("ai-tools-ready")
+                window.appearance = NSAppearance(named: .darkAqua)
+                try await settle()
+                try render("ai-tools-dark")
+                window.appearance = NSAppearance(named: .aqua)
+                await tools.change(.disconnect, for: .grok)
+                #expect(tools.summary == "3 installed")
+                try await settle()
+                try render("ai-tools-partial")
             }
             if navigation.page == .about {
                 updates.showReady { _ in }

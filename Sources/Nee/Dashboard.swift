@@ -19,6 +19,7 @@ struct DashboardView: View {
     @State private var statusNote: String?
     @State private var phase: PillPhase = .idle
     @State private var engineState: Engine.Readiness?
+    @StateObject private var tools = AgentToolsController()
 
     var body: some View {
         // Changing permissions in System Settings doesn't notify nee.
@@ -31,7 +32,7 @@ struct DashboardView: View {
             DashboardPanel(model: model, status: status, statusNote: statusNote,
                            shortcut: shortcut, readingShortcut: readingShortcut, reader: reader, dictionary: reader.dictionary,
                            dictationDownload: downloads.dictation, readingDownload: downloads.reading,
-                           menuBar: menuBar, updates: updates,
+                           menuBar: menuBar, updates: updates, tools: tools,
                            navigation: navigation, onClose: onClose)
         }
         .task {
@@ -74,6 +75,7 @@ struct DashboardPanel: View {
     let readingDownload: ModelDownload
     @ObservedObject var menuBar: MenuBarPreference
     @ObservedObject var updates: AppUpdateController
+    @ObservedObject var tools: AgentToolsController
     @ObservedObject var navigation: SettingsNavigation<Details>
     let onClose: () -> Void
 
@@ -82,6 +84,7 @@ struct DashboardPanel: View {
         case shortcut = "Shortcuts"
         case customize = "Customize"
         case dictionary = "Dictionary"
+        case agents = "AI Tools"
         case about = "About nee."
     }
 
@@ -126,10 +129,15 @@ struct DashboardPanel: View {
             case .dictionary:
                 let count = dictionary.customTerms.count
                 Text(count == 1 ? "1 custom word" : "\(count) custom words")
+            case .agents: Text(tools.summary)
             case .about: AboutVersion(updates: updates)
             }
-        } actions: { _ in
-            EmptyView()
+        } actions: { page in
+            if page == .agents {
+                Button(action: tools.refresh) { Image(systemName: "arrow.clockwise") }
+                    .disabled(tools.busy)
+                    .accessibilityLabel("Check AI Tools").help("Check AI Tools")
+            }
         } detail: { page in
             switch page {
             case .status: statusSection
@@ -140,6 +148,7 @@ struct DashboardPanel: View {
                 PillColorSettings()
                 ReadingSettings(reader: reader, download: readingDownload, shortcut: readingShortcut.binding, status: status)
             case .dictionary: DictionarySettings(dictionary: dictionary)
+            case .agents: AgentToolsView(tools: tools).onAppear { tools.refresh() }
             case .about:
                 AppAbout(updates: updates, helpURL: NeeApplication.helpURL,
                          releasesURL: URL(string: "https://github.com/hayashiii-ghub/nee/releases")!) {
@@ -147,6 +156,7 @@ struct DashboardPanel: View {
                 }
             }
         }
+        .onAppear { tools.refresh() }
     }
 
     private var shortcutSummary: some View {

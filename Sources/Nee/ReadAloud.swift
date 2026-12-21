@@ -159,6 +159,11 @@ final class ReadAloud: NSObject, ObservableObject, AVSpeechSynthesizerDelegate {
         start(text, preview: nil)
     }
 
+    // Check and start on the main actor. A separate status request can race another speaker.
+    func speakIfIdle(_ text: String) -> Bool {
+        !isReading && speak(text)
+    }
+
     private func start(_ text: String, preview: ChibiVoice?) -> Bool {
         let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty, canStart() else { return false }

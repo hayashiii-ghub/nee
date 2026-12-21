@@ -143,6 +143,7 @@ final class NeeApplication: NSObject, NSApplicationDelegate {
     private func handleReading(_ command: ReadingCommand) -> String {
         switch command {
         case .speak(let text): return reader.speak(text) ? "reading" : "busy"
+        case .speakIfIdle(let text): return reader.speakIfIdle(text) ? "reading" : "skipped"
         case .pause: reader.pause()
         case .resume: reader.resume()
         case .stop: reader.stop()

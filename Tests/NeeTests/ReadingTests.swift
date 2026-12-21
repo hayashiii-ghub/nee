@@ -13,6 +13,13 @@ struct ReadingTests {
         }
         #expect(parse(["speak", "ねえ、明日は？"]) == .speak("ねえ、明日は？"))
         #expect(parse(["speak", "-"], Data("一文目。\n二文目。".utf8)) == .speak("一文目。\n二文目。"))
+        #expect(parse(["speak", "--if-idle", "-"], Data("報告です。".utf8)) == .speakIfIdle("報告です。"))
+        #expect(parse(["speak", "--if-idle", "質問です。"]) == .speakIfIdle("質問です。"))
+        #expect(parse(["speak", "--if-idle"]) == nil)
+        #expect(parse(["speak", "--if-idle", "-"]) == nil)
+        #expect(parse(["speak", "--if-idle", "-"], Data([0xff])) == nil)
+        #expect(parse(["speak", "--if-idle", "-"], Data(repeating: 65, count: 1_048_577)) == nil)
+        #expect(parse(["speak", "--bad", "text"]) == nil)
         #expect(parse(["speak"]) == nil)
         #expect(parse(["speak", "  \n "]) == nil)
         #expect(parse(["speak", "-"], Data([0xff])) == nil)
@@ -25,6 +32,23 @@ struct ReadingTests {
         #expect(parse(["stop", "other"]) == nil)
         #expect(parse(["status"]) == .status)
         #expect(ReadingCommand.runIfRequested(["-NSDocumentRevisionsDebugMode", "YES"]) == nil)
+    }
+
+    @Test func idleOnlyReportsUseADistinctMessage() async throws {
+        let name = "work.hayashigoto.nee.test.\(UUID())"
+        var received: [ReadingCommand] = []
+        let port = try #require(ReadingCommand.listen(portName: name) { command in
+            received.append(command)
+            return command == .speakIfIdle("報告") ? "skipped" : "reading"
+        })
+        defer { CFMessagePortInvalidate(port) }
+        let results = await Task.detached {
+            [["speak", "--if-idle", "報告"], ["speak", "手動"]].map {
+                ReadingCommand.runIfRequested($0, portName: name)
+            }
+        }.value
+        #expect(results == [0, 0])
+        #expect(received == [.speakIfIdle("報告"), .speak("手動")])
     }
 
     @Test func shortcutsHaveIndependentDefaults() throws {
@@ -107,6 +131,7 @@ struct ReadingTests {
         #expect(!reopened.speak("   "))
         reopened.canStart = { false }
         #expect(!reopened.speak("Do not speak while recording"))
+        #expect(!reopened.speakIfIdle("Skip while dictating"))
         #expect(!reopened.isReading)
     }
 
@@ -393,12 +418,19 @@ struct ReadingTests {
             #expect(!reader.isReading)
             reader.preview()
             #expect(reader.isReading)
+            #expect(!reader.speakIfIdle("試聴中は割り込まない"))
+            #expect(reader.previewVoice == voice)
             let peak = try await waitForEnd()
             #expect(peak > 0)
         }
-        #expect(reader.speak(String(repeating: "長い文章の途中で止めます。", count: 25)))
+        #expect(reader.speakIfIdle(String(repeating: "長い文章の途中で止めます。", count: 25)))
+        #expect(!reader.speakIfIdle("直後の別の報告"))
         for _ in 0..<200 where reader.playbackLevel == 0 { try await Task.sleep(for: .milliseconds(20)) }
         try #require(reader.playbackLevel > 0)
+        reader.pause()
+        try #require(reader.isPaused)
+        #expect(!reader.speakIfIdle("一時停止中の別の報告"))
+        #expect(reader.isPaused)
         reader.stop()
         #expect(!reader.isReading && reader.playbackLevel == 0)
         #expect(reader.speak("先ほどの文章を置き換えます。"))
