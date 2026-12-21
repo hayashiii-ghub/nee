@@ -18,7 +18,6 @@
 
 .page {
   --accent: #db939b;
-  --link: #efcbc9;
   --button-hover: #ffe9e7;
   --gutter: clamp(40px, 10vw - 54px, 64px);
   --note-size: 13px;
@@ -35,7 +34,6 @@
 @media (prefers-color-scheme: light) {
   [data-page] {
     --accent: #a33b50;
-    --link: var(--accent);
     --button-hover: color-mix(in srgb, var(--accent) 45%, var(--fg));
   }
 }
@@ -125,7 +123,7 @@
 .languageButton:hover {
   color: var(--fg);
 }
-.page :is(a, button, summary):focus-visible {
+.page :is(a, button):focus-visible {
   outline: 2px solid var(--emphasis);
   outline-offset: 3px;
 }
@@ -249,6 +247,7 @@
 }
 .setup ol {
   display: grid;
+  align-items: start;
   grid-template-columns: 1.03fr 1fr;
   column-gap: 24px;
   counter-reset: step;
@@ -272,13 +271,6 @@
 .setup li > * {
   grid-column: 2;
 }
-@media (min-width: 761px) {
-  .setup li {
-    /* Keep both actions aligned when only one description wraps. */
-    grid-row: span 3;
-    grid-template-rows: subgrid;
-  }
-}
 .setup h2 {
   font-size: clamp(20px, 1.8vw, 24px);
   margin: 0;
@@ -297,49 +289,6 @@
 .setup li:last-child p {
   word-break: keep-all;
   text-wrap: balance;
-}
-.installActions {
-  width: 100%;
-}
-.setup .installActions a {
-  float: left;
-  margin-right: 22px;
-}
-.installActions p {
-  clear: both;
-}
-.setup :is(a, summary) {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  min-height: 40px;
-  padding: 0;
-  margin: 8px 0 0;
-  cursor: pointer;
-  color: var(--link);
-  font-size: var(--body-size);
-  font-weight: 500;
-}
-.setup summary::-webkit-details-marker {
-  display: none;
-}
-.setup summary::after {
-  content: "";
-  width: 6px;
-  height: 6px;
-  margin: 0 3px 3px;
-  border: solid currentColor;
-  border-width: 0 1.5px 1.5px 0;
-  transform: rotate(45deg);
-}
-.setup details[open] summary::after {
-  transform: rotate(225deg);
-  margin-block: 3px 0;
-}
-.setup :is(a, summary):hover {
-  color: var(--emphasis);
-  text-decoration: underline;
-  text-underline-offset: 4px;
 }
 .footer .brand {
   font-size: 36px;

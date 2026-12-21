@@ -40,14 +40,12 @@ export function bindLanguage(render: (language: SiteLanguage) => string) {
     if (next === language) return;
     const page = document.querySelector<HTMLElement>("[data-page]")!;
     // Both translations keep the same controls in the same order.
-    const controls = "a,button,input,select,summary";
+    const controls = "a,button,input";
     const index = Array.from(page.querySelectorAll(controls)).findIndex(
       (el) => el === document.activeElement,
     );
-    const showReading = page.querySelector("#read-aloud[open]") !== null;
     language = next;
     page.outerHTML = render(language);
-    if (showReading) document.querySelector<HTMLDetailsElement>("#read-aloud")!.open = true;
     updateMetadata();
     if (index >= 0)
       document.querySelectorAll<HTMLElement>(controls)[index]?.focus({ preventScroll: true });

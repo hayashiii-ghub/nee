@@ -96,8 +96,6 @@ for (const language of ["en", "ja"] as const) {
       copy.installTitle,
       copy.modelTitle,
       copy.installNote,
-      copy.readDetails,
-      copy.readNote,
       copy.modelNote,
       copy.voices.title,
       copy.guideLabel,
@@ -174,21 +172,17 @@ for (const language of ["en", "ja"] as const) {
       Array.from(setup.matchAll(/<h2>(.*?)<\/h2>/g), (match) => match[1]),
       [copy.installTitle, copy.modelTitle],
     );
-    assert.ok(html.includes('href="#install"') && html.includes('id="install"'));
+    assert.equal(copy.modelTitle, language === "ja" ? "モデルを入れる" : "Install a model");
     assert.ok(html.includes("macOS 26+ · Apple Silicon"));
-    const [install, model] = setup.split("</li>");
-    assert.ok(install && model);
-    assert.ok(install.includes('<details id="read-aloud">'));
-    assert.ok(install.includes("Customize") && install.includes("Option + Shift + N"));
-    assert.match(install, /Accessibility|アクセシビリティ/);
-    assert.match(model, /Cohere Transcribe 2 (or|または) Cohere Transcribe 2 Nano/);
-    assert.doesNotMatch(model, /<details|GB|Standard|Lightweight|Status|Download/);
-    assert.doesNotMatch(html, /Irodori|irodori-|Mac標準の声|\.gguf|nee\/models/);
-    assert.ok(
-      html.includes(
-        'href="https://github.com/hayashiii-ghub/nee/releases/latest/download/nee-macos.zip"',
-      ),
+    assert.doesNotMatch(
+      setup,
+      /<a\b|<button\b|<details\b|<summary\b|GB|Standard|Lightweight|Status/,
     );
+    assert.match(setup, /Cohere Transcribe 2 (or|または) Cohere Transcribe 2 Nano/);
+    assert.doesNotMatch(html, /Irodori|irodori-|Mac標準の声|\.gguf|nee\/models/);
+    const zip = "https://github.com/hayashiii-ghub/nee/releases/latest/download/nee-macos.zip";
+    assert.ok(html.includes(`<a class="button" href="${zip}">`));
+    assert.equal(html.split(zip).length - 1, 1);
   });
 
   test(`links to the ${language} setup guide only in the footer`, () => {

@@ -56,11 +56,7 @@ export const siteCopy = {
     setup: "Setup",
     installTitle: `Install ${appName}`,
     installNote: `Unzip the download and drag ${appName} to Applications. Not notarized by Apple. macOS may ask for approval on first launch.`,
-    readDetails: "Read selected text",
-    readNote:
-      "All three voices are included. Allow Accessibility in Status, select text in an app, then press Option + Shift + N to start or stop. Choose a voice in Customize.",
-    downloadZip: "Download ZIP",
-    modelTitle: "Set up dictation",
+    modelTitle: "Install a model",
     modelNote: "For dictation, we recommend Cohere Transcribe 2 or Cohere Transcribe 2 Nano.",
     guideLabel: "User guide ↗",
   },
@@ -112,11 +108,7 @@ export const siteCopy = {
     setup: "セットアップ",
     installTitle: `${appName} を入れる`,
     installNote: `ZIPを開き、${appName} を「アプリケーション」に移します。Apple未公証のため、初回起動時に確認が出る場合があります。`,
-    readDetails: "読み上げの使い方",
-    readNote:
-      "「Status」でアクセシビリティを許可します。文章を選んで Option + Shift + N を押すと読み上げ、もう一度押すと止まります。3つの声は「Customize」で選べます。",
-    downloadZip: "ZIPをダウンロード",
-    modelTitle: "音声入力の準備",
+    modelTitle: "モデルを入れる",
     modelNote:
       "文字起こしには Cohere Transcribe 2 または Cohere Transcribe 2 Nano がおすすめです。",
     guideLabel: "使い方 ↗",

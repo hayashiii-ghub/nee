@@ -71,13 +71,6 @@ function renderSetup(language: SiteLanguage): string {
       <li>
         <h2>${escapeHtml(copy.installTitle)}</h2>
         <p>${escapeHtml(copy.installNote)}</p>
-        <div class="installActions">
-          <a href="${downloadUrl}">${escapeHtml(copy.downloadZip)} <span aria-hidden="true">↓</span></a>
-          <details id="read-aloud">
-            <summary>${escapeHtml(copy.readDetails)}</summary>
-            <p>${escapeHtml(copy.readNote)}</p>
-          </details>
-        </div>
       </li>
       <li>
         <h2>${escapeHtml(copy.modelTitle)}</h2>
@@ -104,7 +97,7 @@ export function renderPage(language: SiteLanguage, tint = "rose"): string {
        <p class="lead">${copy.lead.map(escapeHtml).join("<br>")}</p></div>`,
     renderDemo(language, tint),
     `<div class="heroDownload">
-      <a class="button" href="#install">
+      <a class="button" href="${downloadUrl}">
         <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.55" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 2v10m-4-4 4 4 4-4M3 13v2.5A1.5 1.5 0 0 0 4.5 17h11a1.5 1.5 0 0 0 1.5-1.5V13"/></svg>
         ${escapeHtml(copy.downloadForMac)}
       </a>
