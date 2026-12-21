@@ -179,6 +179,7 @@ for (const language of ["en", "ja"] as const) {
       /<a\b|<button\b|<details\b|<summary\b|GB|Standard|Lightweight|Status/,
     );
     assert.match(setup, /Cohere Transcribe 2 (or|または) Cohere Transcribe 2 Nano/);
+    assert.match(setup, /Skip this step if you only want to listen|読み上げだけなら不要/);
     assert.doesNotMatch(html, /Irodori|irodori-|Mac標準の声|\.gguf|nee\/models/);
     const zip = "https://github.com/hayashiii-ghub/nee/releases/latest/download/nee-macos.zip";
     assert.ok(html.includes(`<a class="button" href="${zip}">`));
