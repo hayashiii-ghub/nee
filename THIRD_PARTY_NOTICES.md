@@ -116,7 +116,10 @@ from simulacra-inc. The Apache License 2.0 for these components is included in
 - **Modified JavaScript** · hayashiii bundled chibi-runtime 0.2.0 with an offline
   WebKit entry point for nee. The first line of `reader.js` identifies this change.
 - The app includes the original chibi-yomi weights (renamed `yomi-int4.gguf`),
-  `words.tsv`, `chibi_tts_bg.wasm` and `chibi_yomi_bg.wasm` without modification.
+  `words.tsv`, and both WebAssembly builds for chibi-tts and chibi-yomi.
+  The Relaxed SIMD modules retain their `_bg.wasm` names. The standard SIMD
+  modules are renamed `chibi_tts_simd.wasm` and `chibi_yomi_simd.wasm`.
+  All four modules are unmodified.
 
 ## Typefaces
 

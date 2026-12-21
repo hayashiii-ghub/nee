@@ -16,14 +16,18 @@ enum ChibiVoice: String, CaseIterable {
 @MainActor
 final class ChibiWorker: ReadingWorker {
     nonisolated static let directory = Bundle.main.resourceURL?.appendingPathComponent("Chibi")
-    private nonisolated static let binaries = ["chibi_tts_bg.wasm", "bright-110240-q4.gguf", "chibi_yomi_bg.wasm", "yomi-int4.gguf"]
+    private nonisolated static let binaries = [
+        "ttsRelaxed": "chibi_tts_bg.wasm", "ttsSIMD": "chibi_tts_simd.wasm",
+        "yomiRelaxed": "chibi_yomi_bg.wasm", "yomiSIMD": "chibi_yomi_simd.wasm",
+        "ttsModel": "bright-110240-q4.gguf", "yomiModel": "yomi-int4.gguf"
+    ]
     let sampleRate = 24_000.0
     private let folder: URL
     private var runtime: Task<WKWebView, Error>?
     private var request: Task<Void, Never>?
 
     init?(folder: URL?) {
-        guard let folder, (Self.binaries + ["reader.js", "words.tsv"]).allSatisfy({
+        guard let folder, (Array(Self.binaries.values) + ["reader.js", "words.tsv"]).allSatisfy({
             FileManager.default.isReadableFile(atPath: folder.appendingPathComponent($0).path)
         }) else { return nil }
         self.folder = folder
@@ -40,7 +44,7 @@ final class ChibiWorker: ReadingWorker {
             let view = WKWebView(frame: .zero, configuration: config)
             let (script, files) = try await Self.load(folder)
             try Task.checkCancellation()
-            _ = try await view.callAsyncJavaScript(script + "\nglobalThis.speak = loadSpeaker(...files);",
+            _ = try await view.callAsyncJavaScript(script + "\nglobalThis.speak = loadSpeaker(files);",
                 arguments: ["files": files], contentWorld: .defaultClient)
             return view
         }
@@ -48,12 +52,12 @@ final class ChibiWorker: ReadingWorker {
         return task
     }
 
-    private nonisolated static func load(_ folder: URL) async throws -> (String, [String]) {
+    private nonisolated static func load(_ folder: URL) async throws -> (String, [String: String]) {
         let script = try String(contentsOf: folder.appendingPathComponent("reader.js"), encoding: .utf8)
-        var files = try binaries.map {
+        var files = try binaries.mapValues {
             try Data(contentsOf: folder.appendingPathComponent($0), options: .mappedIfSafe).base64EncodedString()
         }
-        files.append(try String(contentsOf: folder.appendingPathComponent("words.tsv"), encoding: .utf8))
+        files["words"] = try String(contentsOf: folder.appendingPathComponent("words.tsv"), encoding: .utf8)
         return (script, files)
     }
 

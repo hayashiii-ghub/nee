@@ -455,10 +455,24 @@ struct ReadingTests {
         #expect(header.contains("Bright") && header.contains("4-bit quantization"))
     }
 
-    @Test func builtInVoicesSynthesizeDifferentJapaneseAudio() async throws {
+    @Test(arguments: [false, true])
+    func builtInVoicesSynthesizeDifferentJapaneseAudio(withoutRelaxedSIMD: Bool) async throws {
         guard let path = ProcessInfo.processInfo.environment["NEE_CHIBI_DIR"] else { return }
         _ = NSApplication.shared
-        let worker = try #require(ChibiWorker(folder: URL(fileURLWithPath: path)))
+        let source = URL(fileURLWithPath: path)
+        let copy = URL.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+        defer { if withoutRelaxedSIMD { try? FileManager.default.removeItem(at: copy) } }
+        if withoutRelaxedSIMD {
+            // New WebKit can compile both builds. Make accidental use of either relaxed module fail here.
+            try FileManager.default.copyItem(at: source, to: copy)
+            let script = copy.appendingPathComponent("reader.js")
+            let code = try String(contentsOf: script, encoding: .utf8)
+            try ("WebAssembly.validate = () => false;\n" + code).write(to: script, atomically: true, encoding: .utf8)
+            for name in ["chibi_tts_bg.wasm", "chibi_yomi_bg.wasm"] {
+                try Data().write(to: copy.appendingPathComponent(name), options: .atomic)
+            }
+        }
+        let worker = try #require(ChibiWorker(folder: withoutRelaxedSIMD ? copy : source))
         defer { worker.shutdown() }
         #expect(!worker.canRead("---"))
         #expect(worker.canRead("12月"))

@@ -669,10 +669,10 @@
   // chibi.js
   init_chibi_tts();
   init_chibi_yomi();
-  globalThis.loadSpeaker = (ttsModule, ttsModel, yomiModule, yomiModel, words) => {
-    initSync2({ module: Uint8Array.fromBase64(yomiModule) }), place({ reserve: reserve2, wasm_memory: wasm_memory2 }, Uint8Array.fromBase64(yomiModel));
+  globalThis.loadSpeaker = (files) => {
+    initSync2({ module: Uint8Array.fromBase64(relaxed ? files.yomiRelaxed : files.yomiSIMD) }), place({ reserve: reserve2, wasm_memory: wasm_memory2 }, Uint8Array.fromBase64(files.yomiModel));
     let reader = Reader.from_reserved();
-    reader.set_dictionary(words), initSync({ module: Uint8Array.fromBase64(ttsModule) }), place({ reserve, wasm_memory }, Uint8Array.fromBase64(ttsModel));
+    reader.set_dictionary(files.words), initSync({ module: Uint8Array.fromBase64(relaxed ? files.ttsRelaxed : files.ttsSIMD) }), place({ reserve, wasm_memory }, Uint8Array.fromBase64(files.ttsModel));
     let speaker = new Speaker(Synthesizer.from_reserved(), reader);
     if (speaker.sampleRate !== 24000 || !["bright", "mio", "yamato"].every((v) => speaker.voices.includes(v)))
       throw Error("Unexpected chibi-tts model");
