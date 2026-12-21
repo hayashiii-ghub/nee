@@ -67,8 +67,10 @@ verify_reader() (
 36dbd4235ba07efde1f88e70f553403b04a0d964892d21afbcdb28f41bcd3bd8  LICENSE
 15a4f4fc0bd63a1983f09e8d2a60114ab578ecfccf492363de765bb25e573b30  bright-110240-q4.gguf
 4b64f5a393befc4a55faae462c1779041dd515c5d774cba310dd8a785077c391  chibi_tts_bg.wasm
+b167491f258bf1a12493842a919d1a2ff9a46ab7334948e08bce759f34867327  chibi_tts_simd.wasm
 da469c7ad05fd09d17d74dfc63ae5a3868f228a9229c6eef6245c751afac0e26  chibi_yomi_bg.wasm
-b3404f347c62d12780186f41bfd8f053741b277ae7bfe17b9674b2c756fbead5  reader.js
+45e7af793182cd15bff2228f68c7072bb25a28f70096d4963dc4af5996d0585f  chibi_yomi_simd.wasm
+da021947224fce821da622d2cc5225c411049d9fdbe059697ad0a904bea40b6f  reader.js
 81fe65501b38d1428b8b23b721163d4cd80a2add9789f30fa1b66f799c0e5c3e  words.tsv
 a3257c28c7c8666c9918bcd59e9865098d94382af58bb515198816bade85a873  yomi-int4.gguf
 CHECKSUMS
@@ -98,7 +100,7 @@ mkdir -p "$APP_CONTENTS/Resources/skills/nee-speak" "$APP_CONTENTS/Resources/Age
 cp "$ROOT_DIR/skills/nee-speak/SKILL.md" "$APP_CONTENTS/Resources/skills/nee-speak/"
 cp "$ROOT_DIR"/Assets/AgentMarks/{codex,claude,grok,antigravity}.svg "$APP_CONTENTS/Resources/AgentMarks/"
 mkdir -p "$APP_CONTENTS/Resources/Chibi"
-cp "$reader"/{reader.js,chibi_tts_bg.wasm,chibi_yomi_bg.wasm,bright-110240-q4.gguf,yomi-int4.gguf,words.tsv,LICENSE} \
+cp "$reader"/{reader.js,chibi_{tts,yomi}_{bg,simd}.wasm,bright-110240-q4.gguf,yomi-int4.gguf,words.tsv,LICENSE} \
   "$APP_CONTENTS/Resources/Chibi/"
 xcrun actool "$ROOT_DIR/Assets/nee.icon" \
   --compile "$APP_CONTENTS/Resources" \

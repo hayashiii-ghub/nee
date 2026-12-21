@@ -12,7 +12,14 @@ mkdir "$3"
 destination="$(cd "$3" && pwd -P)"
 cd "$(dirname "$0")/.."
 cp "$models"/{bright-110240-q4.gguf,yomi-int4.gguf,words.tsv} "$destination/"
-cp "$runtime"/dist/{tts,yomi}/web/relaxed/chibi_*_bg.wasm "$runtime/LICENSE" "$destination/"
+cp "$runtime/LICENSE" "$destination/"
+for part in tts yomi; do
+  web="$runtime/dist/$part/web"
+  # The offline reader shares one set of JS bindings between the two Wasm builds.
+  cmp "$web/relaxed/chibi_$part.js" "$web/simd/chibi_$part.js"
+  cp "$web/relaxed/chibi_${part}_bg.wasm" "$destination/"
+  cp "$web/simd/chibi_${part}_bg.wasm" "$destination/chibi_${part}_simd.wasm"
+done
 docker compose run --rm --no-deps -T -w /tmp/chibi \
   -v "$PWD/script/chibi.js:/tmp/chibi/chibi.js:ro" \
   -v "$runtime:/tmp/chibi/node_modules/chibi-runtime:ro" \
