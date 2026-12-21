@@ -38,6 +38,7 @@ final class NeeApplication: NSObject, NSApplicationDelegate {
         onInstall: { [engine] model in try await engine.switchTo(model) }
     )
     private var readingPort: CFMessagePort?
+    private var pendingSelection: Task<Void, Never>?
     private let pill = Pill()
     private let updates = AppUpdateController()
     private let navigation = SettingsNavigation<DashboardPanel.Details>()
@@ -129,6 +130,7 @@ final class NeeApplication: NSObject, NSApplicationDelegate {
     }
 
     func applicationWillTerminate(_ notification: Notification) {
+        pendingSelection?.cancel()
         if let readingPort { CFMessagePortInvalidate(readingPort) }
         dictationDownload.stopForQuit()
         reader.shutdown()
@@ -137,21 +139,31 @@ final class NeeApplication: NSObject, NSApplicationDelegate {
 
     private func toggleReading() {
         guard dictation.state == .idle else { return }
+        if let pendingSelection { pendingSelection.cancel(); return }
         if reader.isReading { reader.stop(); return }
-        do {
-            reader.speak(try SelectedText.read())
-        } catch {
-            pill.show(.idle, note: (error as? SelectedText.Failure)?.rawValue ?? "Couldn’t read selection")
+        pendingSelection = Task { [weak self] in
+            guard let self else { return }
+            defer { pendingSelection = nil }
+            do {
+                try Task.checkCancellation()
+                let text = try await SelectedText.read()
+                try Task.checkCancellation()
+                _ = reader.speakIfIdle(text)
+            } catch is CancellationError {
+                return
+            } catch {
+                pill.show(.idle, note: (error as? SelectedText.Failure)?.rawValue ?? "Couldn’t read selection")
+            }
         }
     }
 
     private func handleReading(_ command: ReadingCommand) -> String {
         switch command {
         case .speak(let text): return reader.speak(text) ? "reading" : "busy"
-        case .speakIfIdle(let text): return reader.speakIfIdle(text) ? "reading" : "skipped"
+        case .speakIfIdle(let text): return pendingSelection == nil && reader.speakIfIdle(text) ? "reading" : "skipped"
         case .pause: reader.pause()
         case .resume: reader.resume()
-        case .stop: reader.stop()
+        case .stop: stopReading()
         case .status: break
         }
         return pill.model.phase.rawValue
@@ -161,7 +173,10 @@ final class NeeApplication: NSObject, NSApplicationDelegate {
         if reader.isPaused { reader.resume() } else { reader.pause() }
     }
 
-    @objc private func stopReading() { reader.stop() }
+    @objc private func stopReading() {
+        pendingSelection?.cancel()
+        reader.stop()
+    }
 
     private func showReading(_ state: ReadAloud.State) {
         levelTimer?.invalidate()
@@ -173,7 +188,9 @@ final class NeeApplication: NSObject, NSApplicationDelegate {
         switch state {
         case .idle: pill.show(.idle); return
         case .paused: pill.show(.paused); return
-        case .playing: pill.show(.reading)
+        case .playing:
+            pendingSelection?.cancel()
+            pill.show(.reading)
         }
         levelTimer = Timer.scheduledTimer(withTimeInterval: 1.0 / 20, repeats: true) { [weak self] _ in
             MainActor.assumeIsolated {
@@ -248,6 +265,7 @@ final class NeeApplication: NSObject, NSApplicationDelegate {
     }
 
     private func startRecording() {
+        pendingSelection?.cancel()
         guard !dictationDownload.switching else {
             pill.show(.idle, note: "Switching speech model…")
             handle(.finished)

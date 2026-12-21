@@ -7,6 +7,57 @@ import Testing
 
 @MainActor
 struct ReadingTests {
+    @Test func chromeReadsOnceFocusIsReady() async throws {
+        var attempts = 0
+        let text = try await SelectedText.waitForChromeFocus(stillCurrent: { true }) {
+            attempts += 1
+            return attempts == 2 ? "選んだ文章" : nil
+        }
+        #expect(text == "選んだ文章")
+        #expect(attempts == 2)
+    }
+
+    @Test func chromeStopsLookingWhenTheTargetChanges() async {
+        var attempts = 0
+        await #expect(throws: CancellationError.self) {
+            try await SelectedText.waitForChromeFocus(stillCurrent: { attempts == 0 }) {
+                attempts += 1
+                return attempts == 1 ? nil : "別のページ"
+            }
+        }
+        #expect(attempts == 1)
+    }
+
+    @Test func chromeNeverReadsAfterCancellation() async {
+        let request = Task { @MainActor in
+            try await SelectedText.waitForChromeFocus(stillCurrent: { true }) {
+                Issue.record("Cancelled request queried the selection")
+                return nil
+            }
+        }
+        request.cancel()
+        await #expect(throws: CancellationError.self) { try await request.value }
+    }
+
+    @Test func chromeDoesNotRetryAnEmptyOrProtectedSelection() async {
+        for failure in [SelectedText.Failure.empty, .unavailable] {
+            var attempts = 0
+            await #expect(throws: failure) {
+                try await SelectedText.waitForChromeFocus(stillCurrent: { true }) {
+                    attempts += 1
+                    throw failure
+                }
+            }
+            #expect(attempts == 1)
+        }
+    }
+
+    @Test func chromeGivesUpWhenNoFocusAppears() async {
+        await #expect(throws: SelectedText.Failure.unavailable) {
+            try await SelectedText.waitForChromeFocus(stillCurrent: { true }) { nil }
+        }
+    }
+
     @Test func commandsAcceptOnlyExplicitText() {
         func parse(_ arguments: [String], _ data: Data = Data()) -> ReadingCommand? {
             ReadingCommand(arguments: arguments, input: { data })
