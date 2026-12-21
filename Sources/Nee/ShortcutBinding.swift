@@ -6,6 +6,7 @@ struct ShortcutBinding: Codable, Equatable {
     let modifiers: UInt32
 
     static let standard = ShortcutBinding(keyCode: UInt32(kVK_ANSI_N), modifiers: UInt32(optionKey))
+    static let readSelection = ShortcutBinding(keyCode: UInt32(kVK_ANSI_N), modifiers: UInt32(optionKey | shiftKey))
     static let previousStandard = ShortcutBinding(keyCode: UInt32(kVK_ANSI_V), modifiers: UInt32(optionKey))
 
     static let supportedModifiers = UInt32(cmdKey | optionKey | controlKey | shiftKey)

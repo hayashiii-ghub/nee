@@ -92,7 +92,7 @@ final class DashboardTests: XCTestCase {
         let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
         defer { defaults.removePersistentDomain(forName: suite) }
         func load() -> ShortcutBinding {
-            DictationShortcut(defaults: defaults, onDown: {}, onUp: {}).binding
+            AppShortcut(.dictate, defaults: defaults, onDown: {}).binding
         }
         let optionN = ShortcutBinding(keyCode: UInt32(kVK_ANSI_N), modifiers: UInt32(optionKey))
         let optionV = ShortcutBinding(keyCode: UInt32(kVK_ANSI_V), modifiers: UInt32(optionKey))

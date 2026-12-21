@@ -3,7 +3,7 @@ import { createHash } from "node:crypto";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "vite-plus/test";
-import { siteCopy } from "../src/copy.ts";
+import { readingSample, siteCopy } from "../src/copy.ts";
 import { renderDocument } from "../src/document.ts";
 import { escapeHtml, renderPage } from "../src/render.ts";
 
@@ -79,7 +79,7 @@ test("builds the nee site at the root with its social image and download link", 
   for (const path of referenced)
     assert.ok(existsSync(join(distRoot, path)), `Missing built asset: ${path}`);
   for (const file of readdirSync(join(distRoot, "nee")))
-    assert.ok(referenced.has(`/nee/${file}`), `Unused font/image: ${file}`);
+    assert.ok(referenced.has(`/nee/${file}`), `Unused asset: ${file}`);
 });
 
 for (const language of ["en", "ja"] as const) {
@@ -96,8 +96,10 @@ for (const language of ["en", "ja"] as const) {
       copy.installTitle,
       copy.modelTitle,
       copy.installNote,
+      copy.readDetails,
+      copy.readNote,
       copy.modelNote,
-      copy.copySetupPrompt,
+      copy.voices.title,
       copy.guideLabel,
     ])
       assert.ok(html.includes(escapeHtml(text)), text);
@@ -111,13 +113,12 @@ for (const language of ["en", "ja"] as const) {
     assert.ok(document.includes('property="og:title" content="nee."'));
     assert.ok(document.includes('name="twitter:title" content="nee."'));
     assert.ok(copy.installTitle.includes("nee."));
-    assert.ok(copy.agentSetupPrompt.includes("nee."));
     assert.ok(
       document.includes(`<meta name="description" content="${escapeHtml(copy.meta.description)}">`),
     );
   });
 
-  test(`offers the pill and Option + N in the ${language} hero`, () => {
+  test(`offers the pill and both shortcuts in the ${language} hero`, () => {
     const html = renderPage(language);
     const { demo } = siteCopy[language];
     const hero = html.slice(html.indexOf('<section class="hero"'), html.indexOf("</section>"));
@@ -126,32 +127,63 @@ for (const language of ["en", "ja"] as const) {
     assert.ok(hero.includes('data-action="shortcut" aria-keyshortcuts="Alt+N"'));
     assert.ok(hero.includes(escapeHtml(demo.shortcut)));
     assert.ok(hero.includes(escapeHtml(demo.hint)));
-    assert.match(hero, /<kbd>.*⌥.*option<\/kbd><kbd>N<\/kbd>/);
+    assert.ok(hero.includes("<kbd>⌥</kbd><kbd>N</kbd>"));
+    assert.ok(hero.includes('data-action="read" aria-keyshortcuts="Alt+Shift+N"'));
+    assert.ok(hero.includes(escapeHtml(demo.readShortcut)));
+    assert.ok(hero.includes(escapeHtml(demo.read)));
+    assert.ok(hero.includes("<kbd>⌥</kbd><kbd>⇧</kbd><kbd>N</kbd>"));
     assert.ok(!hero.includes(escapeHtml(demo.sample)));
     assert.doesNotMatch(hero, /heroSubtitle|demo-privacy|demoPrivacy/);
     assert.ok(hero.includes('<p class="demoText" role="status"></p>'));
   });
 
-  test(`limits the ${language} setup to the app and the model`, () => {
+  test(`groups three on-demand voices with the ${language} color controls`, () => {
+    const html = renderPage(language);
+    const options = html.slice(
+      html.indexOf('class="demoOptions"'),
+      html.indexOf('class="demoShortcuts"'),
+    );
+    assert.match(options, /class="swatches"/);
+    assert.match(options, /class="samples" role="group"/);
+    assert.equal(options.match(/<audio\b/g)?.length, 3);
+    assert.equal(html.match(/<audio\b/g)?.length, 3);
+    assert.doesNotMatch(html, /\bautoplay\b/);
+    assert.ok(html.includes(`id="transcript" lang="ja" hidden>${escapeHtml(readingSample)}<`));
+    assert.deepEqual(
+      Array.from(options.matchAll(/data-voice="([^"]+)"/g), (match) => match[1]),
+      ["nee", "nene", "neo"],
+    );
+    assert.doesNotMatch(html, /in development|開発中/);
+    assert.match(html, /three Japanese voices|3つの声/);
+    for (const id of ["nee", "nene", "neo"] as const) {
+      assert.ok(html.includes(`data-action="sample" data-voice="${id}"`));
+      assert.ok(html.includes(escapeHtml(siteCopy[language].voices[id])));
+      const src = `/nee/voice-${id}.mp3`;
+      assert.ok(html.includes(`<audio preload="none" src="${src}">`));
+      assert.ok(readFileSync(join(distRoot, src)).length > 0);
+    }
+  });
+
+  test(`shows the two recommended models directly in ${language} setup`, () => {
     const html = renderPage(language);
     const setup = html.slice(html.indexOf('<section id="install"'), html.indexOf("</main>"));
     const copy = siteCopy[language];
+    assert.equal(html.match(/<section\b/g)?.length, 2);
+    assert.equal(setup.match(/<li>/g)?.length, 2);
     assert.deepEqual(
       Array.from(setup.matchAll(/<h2>(.*?)<\/h2>/g), (match) => match[1]),
       [copy.installTitle, copy.modelTitle],
     );
-    assert.equal((setup.match(/<li>/g) ?? []).length, 2);
-    assert.doesNotMatch(setup, /Option \+ N|id="how"|local-title/);
     assert.ok(html.includes('href="#install"') && html.includes('id="install"'));
     assert.ok(html.includes("macOS 26+ · Apple Silicon"));
-    assert.ok(setup.includes("Status"));
-    assert.ok(setup.includes("CrispASR") && setup.includes("GGUF"));
-    assert.match(setup, /Cohere Transcribe 2[^<]*2\.3\s?GB/);
-    assert.match(setup, /Cohere Transcribe 2 Nano[^<]*0\.5\s?GB/);
-    assert.match(copy.agentSetupPrompt, /Cohere Transcribe 2[ (（]+full/);
-    assert.match(copy.agentSetupPrompt, /Cohere Transcribe 2 Nano[ (（]+nano/);
-    assert.ok(copy.agentSetupPrompt.includes("SHA-256"));
-    assert.ok(html.includes('data-action="copy-setup"'));
+    const [install, model] = setup.split("</li>");
+    assert.ok(install && model);
+    assert.ok(install.includes('<details id="read-aloud">'));
+    assert.ok(install.includes("Customize") && install.includes("Option + Shift + N"));
+    assert.match(install, /Accessibility|アクセシビリティ/);
+    assert.match(model, /Cohere Transcribe 2 (or|または) Cohere Transcribe 2 Nano/);
+    assert.doesNotMatch(model, /<details|GB|Standard|Lightweight|Status|Download/);
+    assert.doesNotMatch(html, /Irodori|irodori-|Mac標準の声|\.gguf|nee\/models/);
     assert.ok(
       html.includes(
         'href="https://github.com/hayashiii-ghub/nee/releases/latest/download/nee-macos.zip"',

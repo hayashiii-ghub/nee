@@ -1,30 +1,38 @@
-import { siteCopy } from "./copy";
+import { readingSample, siteCopy, voices } from "./copy";
 import { bindLanguage, language } from "./language";
 import { renderPage } from "./render";
 import "./styles/global.css";
 import "./styles/nee.css";
 import "./styles/preview.css";
 
-let copyRevision = 0;
+let voice: string = voices[0];
+let playing: { button: HTMLButtonElement; audio: HTMLAudioElement } | undefined;
 let demoTimer: number | undefined;
 let press: { source: number | "shortcut"; start: number } | undefined;
 
 bindLanguage((next) => {
   window.clearTimeout(demoTimer);
   press = undefined;
-  copyRevision++;
+  stopReading();
   const tint = document.querySelector<HTMLInputElement>('input[name="tint"]:checked')?.value;
   return renderPage(next, tint);
 });
 
-function showDemo(state: "rest" | "speaking" | "transcribing" | "done") {
+function showDemo(
+  state: "rest" | "speaking" | "transcribing" | "done" | "loading" | "reading" | "unavailable",
+) {
   const demo = document.querySelector<HTMLElement>(".voiceDemo")!;
   const copy = siteCopy[language].demo;
   window.clearTimeout(demoTimer);
   demo.dataset.state = state;
-  demo.querySelector(".demoText")!.textContent =
-    state === "done" ? copy.sample : state === "rest" ? "" : copy[state];
-  for (const button of demo.querySelectorAll("button")) {
+  const text = demo.querySelector<HTMLElement>(".demoText")!;
+  text.lang = state === "reading" ? "ja" : language;
+  text.textContent = { ...copy, rest: "", done: copy.sample, reading: readingSample }[state];
+  const read = demo.querySelector('[data-action="read"]')!;
+  read.setAttribute("aria-label", playing ? copy.stopReading : copy.readShortcut);
+  for (const button of demo.querySelectorAll<HTMLButtonElement>(
+    '[data-action="demo"], [data-action="shortcut"]',
+  )) {
     const label = button.dataset.action === "shortcut" ? copy.shortcut : copy.pill;
     button.setAttribute("aria-label", state === "speaking" ? copy.finish : label);
     button.setAttribute("aria-disabled", String(state === "transcribing"));
@@ -42,6 +50,7 @@ function startDemo(source?: number | "shortcut") {
     showDemo("transcribing");
     return;
   }
+  stopReading();
   showDemo("speaking");
   if (source === undefined) promptToFinish();
   else press = { source, start: performance.now() };
@@ -67,7 +76,7 @@ function cancelPress() {
 
 document.addEventListener("pointerdown", (event) => {
   if (event.button !== 0 || !event.isPrimary || !(event.target instanceof Element)) return;
-  const button = event.target.closest(".voiceDemo button");
+  const button = event.target.closest('[data-action="demo"], [data-action="shortcut"]');
   if (!button) return;
   button.setPointerCapture(event.pointerId);
   startDemo(event.pointerId);
@@ -84,7 +93,6 @@ document.addEventListener("keydown", (event) => {
     !event.altKey ||
     event.ctrlKey ||
     event.metaKey ||
-    event.shiftKey ||
     event.isComposing ||
     event.defaultPrevented ||
     (event.target instanceof Element &&
@@ -94,27 +102,64 @@ document.addEventListener("keydown", (event) => {
   const rect = document.querySelector(".speakButton")?.getBoundingClientRect();
   if (!rect || rect.bottom <= 0 || rect.top >= window.innerHeight) return;
   event.preventDefault();
-  if (!event.repeat) startDemo("shortcut");
+  if (event.repeat) return;
+  if (event.shiftKey) toggleReading();
+  else startDemo("shortcut");
 });
 document.addEventListener("keyup", (event) => {
   if (event.code === "KeyN" || event.key === "Alt") releaseDemo("shortcut");
 });
 
-async function copySetupRequest() {
-  const revision = ++copyRevision;
-  const copy = siteCopy[language];
-  let message: string;
-  try {
-    await navigator.clipboard.writeText(copy.agentSetupPrompt);
-    message = copy.setupPromptCopied;
-  } catch {
-    message = copy.setupPromptCopyFailed;
-  }
-  if (revision === copyRevision) {
-    const status = document.querySelector<HTMLElement>("[data-copy-status]");
-    if (status) status.textContent = message;
-  }
+function stopReading() {
+  if (!playing) return;
+  const { button, audio } = playing;
+  playing = undefined;
+  button.setAttribute("aria-pressed", "false");
+  audio.pause();
+  audio.currentTime = 0;
 }
+
+function toggleReading(
+  button = document.querySelector<HTMLButtonElement>(`[data-voice="${voice}"]`)!,
+) {
+  if (press) return;
+  const sameVoice = playing?.button === button;
+  stopReading();
+  if (sameVoice) {
+    showDemo("rest");
+    return;
+  }
+  const audio = button.querySelector("audio")!;
+  const sample = { button, audio };
+  playing = sample;
+  voice = button.dataset.voice!;
+  button.setAttribute("aria-pressed", "true");
+  showDemo("loading");
+
+  // A previous play() may reject after another voice has already started.
+  function finish(failed: boolean) {
+    if (playing !== sample) return;
+    stopReading();
+    showDemo(failed ? "unavailable" : "rest");
+  }
+  audio.onended = () => finish(false);
+  audio.onerror = () => finish(true);
+  audio.onplaying = () => {
+    if (playing === sample) showDemo("reading");
+  };
+  audio.onpause = () => {
+    if (audio.paused) finish(false);
+  };
+  if (audio.error) audio.load();
+  void audio.play().catch(() => finish(true));
+}
+
+window.addEventListener("pagehide", () => {
+  if (playing) {
+    stopReading();
+    showDemo("rest");
+  }
+});
 
 document.addEventListener("click", (event) => {
   const target = event.target;
@@ -127,8 +172,11 @@ document.addEventListener("click", (event) => {
       // Pointer presses already ran on pointerdown. Keep keyboard and assistive clicks.
       if (event.detail === 0) startDemo();
       break;
-    case "copy-setup":
-      void copySetupRequest();
+    case "read":
+      toggleReading();
+      break;
+    case "sample":
+      toggleReading(button);
       break;
   }
 });

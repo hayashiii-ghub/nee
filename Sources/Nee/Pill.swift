@@ -1,27 +1,36 @@
 import AppKit
 import SwiftUI
 
-enum PillPhase: Equatable {
+enum PillPhase: String {
     case idle
     case recording
     case transcribing
+    case reading
+    case paused
 
     var label: String {
         switch self {
         case .idle: NeeApplication.displayName
         case .recording: "Recording"
         case .transcribing: "Transcribing"
+        case .reading: "Reading aloud"
+        case .paused: "Reading paused"
         }
     }
 
     @MainActor
     func menuBarImage(in bundle: Bundle = .main) -> NSImage? {
+        let description = self == .idle ? label : "\(NeeApplication.displayName) \(label)"
         let name = switch self {
         case .idle: "MenuBarTemplate"
         case .recording: "MenuBarRecordingTemplate"
         case .transcribing: "MenuBarTranscribingTemplate"
+        case .reading: "MenuBarReadingTemplate"
+        case .paused: "MenuBarReadingTemplate"
         }
-        let description = self == .idle ? label : "\(NeeApplication.displayName) \(label)"
+        if self == .paused, let image = NSImage(systemSymbolName: "pause.fill", accessibilityDescription: description) {
+            return image
+        }
         guard let url = bundle.url(forResource: name, withExtension: "svg"),
               let image = NSImage(contentsOf: url) else {
             return NSImage(systemSymbolName: "capsule", accessibilityDescription: description)
@@ -35,12 +44,14 @@ enum PillPhase: Equatable {
         switch self {
         case .idle:
             return CGSize(width: size.width * 0.66, height: hovered ? 1.5 + size.height * 0.1925 : 2.65)
-        case .recording:
+        case .recording, .reading:
             let volume: CGFloat = reduceMotion ? 0.5 : level
             return CGSize(width: size.width * (0.55 - 0.22 * volume),
                           height: size.height * (3.2 + 6 * volume) / 15)
         case .transcribing:
             return CGSize(width: size.width * 0.49, height: size.height * 0.5)
+        case .paused:
+            return CGSize(width: size.width * 0.43, height: size.height * 0.64)
         }
     }
 }
@@ -65,7 +76,7 @@ final class Pill {
     /// Room around the capsule for its shadow. Clicks here still count, which makes the small resting pill easier to hit.
     static let margin: CGFloat = 6
     static let restingSize = NSSize(width: 40, height: 12)
-    private static let expandedSize = NSSize(width: 48, height: 15)
+    static let expandedSize = NSSize(width: 48, height: 15)
     private static let bottomGap: CGFloat = 2
 
     var onPress: () -> Void = {}
@@ -128,7 +139,7 @@ final class Pill {
 
     func show(_ phase: PillPhase, note: String? = nil) {
         model.statusNote = note
-        if phase == .recording {
+        if phase == .recording || phase == .reading {
             model.level = 0
         }
         model.phase = phase
@@ -243,7 +254,11 @@ struct PillView: View {
                         .fill(PillTint.mouthColor(tint))
                         .overlay { Capsule().stroke(PillTint.mouthEdge, lineWidth: 0.5) }
                         .overlay {
-                            if model.phase == .transcribing {
+                            if model.phase == .paused {
+                                Image(systemName: "pause.fill")
+                                    .font(.system(size: size.height * 0.45, weight: .medium))
+                                    .foregroundStyle(PillTint.isDark(tint) ? Color.black : Color.white)
+                            } else if model.phase == .transcribing {
                                 TranscriptionDots(diameter: size.height * 0.157, reduceMotion: reduceMotion)
                                     .foregroundStyle(PillTint.isDark(tint) ? Color.black : Color.white)
                                     .transition(.opacity)

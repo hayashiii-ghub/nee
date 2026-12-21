@@ -30,6 +30,9 @@ final class NeeApplication: NSObject, NSApplicationDelegate {
     private let recorder = Recorder()
     private let transcriber = Transcriber()
     private let engine = Engine()
+    private let reader = ReadAloud()
+    private lazy var downloads = ModelDownloads(engine: engine, reader: reader)
+    private var readingPort: CFMessagePort?
     private let pill = Pill()
     private let updates = AppUpdateController()
     private let navigation = SettingsNavigation<DashboardPanel.Details>()
@@ -37,6 +40,9 @@ final class NeeApplication: NSObject, NSApplicationDelegate {
     private lazy var statusMenu = StatusMenu(appName: Self.displayName, helpURL: Self.helpURL) { [weak self] in
         self?.openDashboard()
     }
+    private lazy var pauseItem = NSMenuItem(title: "Pause Reading", action: #selector(togglePause), keyEquivalent: "")
+    private lazy var stopItem = NSMenuItem(title: "Stop Reading", action: #selector(stopReading), keyEquivalent: "")
+    private let readingSeparator = NSMenuItem.separator()
     private lazy var dashboard = PanelController(
         title: Self.displayName,
         onClose: { [unowned self] in
@@ -44,19 +50,24 @@ final class NeeApplication: NSObject, NSApplicationDelegate {
             updates.clearResult()
         }
     ) { [unowned self] close in
-        DashboardView(model: pill.model, engine: engine, shortcut: shortcut, menuBar: menuBar,
+        DashboardView(model: pill.model, engine: engine, shortcut: shortcut, readingShortcut: readingShortcut,
+                      reader: reader, downloads: downloads, menuBar: menuBar,
                       updates: updates, navigation: navigation, onClose: close)
     }
-    private lazy var shortcut = DictationShortcut(
+    private lazy var shortcut = AppShortcut(.dictate,
         onDown: { [weak self] in self?.press() },
         onUp: { [weak self] in self?.release() }
     )
+    private lazy var readingShortcut = AppShortcut(.readSelection, onDown: { [weak self] in
+        self?.toggleReading()
+    })
     private var statusItem: NSStatusItem?
     private var menuBarObservation: AnyCancellable?
     private var pressedAt = Date.distantPast
     private var levelTimer: Timer?
 
     static func main() {
+        if let status = ReadingCommand.runIfRequested(Array(CommandLine.arguments.dropFirst())) { exit(status) }
         // A second copy would stop the first one's engine and fight over the shortcut.
         guard let instanceGuard = SingleInstanceGuard(identifier: bundleIdentifier) else { return }
         singleInstanceGuard = instanceGuard
@@ -68,6 +79,12 @@ final class NeeApplication: NSObject, NSApplicationDelegate {
     }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
+        pauseItem.target = self
+        stopItem.target = self
+        for item in [readingSeparator, stopItem, pauseItem] {
+            item.isHidden = true
+            statusMenu.menu.insertItem(item, at: 0)
+        }
         pill.setContextMenu(statusMenu.menu)
         menuBarObservation = menuBar.$isVisible.removeDuplicates()
             .combineLatest(pill.model.$phase.removeDuplicates())
@@ -91,8 +108,15 @@ final class NeeApplication: NSObject, NSApplicationDelegate {
 #endif
         updates.start()
         shortcut.start()
+        readingShortcut.start()
+        reader.refreshVoices()
+        reader.canStart = { [weak self] in self?.dictation.state == .idle }
+        reader.onStateChange = { [weak self] in self?.showReading($0) }
+        reader.onWord = { [weak self] in self?.pill.model.push(level: 0.95) }
+        reader.onFailure = { [weak self] in self?.pill.show(.idle, note: $0) }
+        readingPort = ReadingCommand.listen { [weak self] in self?.handleReading($0) ?? "busy" }
         let started = engine.start()
-        if !started { pill.show(.idle, note: "Speech engine or model not found") }
+        if !started { pill.show(.idle, note: "Open Status to set up dictation") }
         let needsSetup = !started || AVCaptureDevice.authorizationStatus(for: .audio) != .authorized
         if !LaunchAtLogin.wasLaunchedAtLogin, navigation.showSetupOnce(.status, needed: needsSetup) {
             openDashboard()
@@ -100,7 +124,57 @@ final class NeeApplication: NSObject, NSApplicationDelegate {
     }
 
     func applicationWillTerminate(_ notification: Notification) {
+        if let readingPort { CFMessagePortInvalidate(readingPort) }
+        downloads.stopForQuit()
+        reader.shutdown()
         engine.stop()
+    }
+
+    private func toggleReading() {
+        guard dictation.state == .idle else { return }
+        if reader.isReading { reader.stop(); return }
+        do {
+            reader.speak(try SelectedText.read())
+        } catch {
+            pill.show(.idle, note: (error as? SelectedText.Failure)?.rawValue ?? "Couldn’t read selection")
+        }
+    }
+
+    private func handleReading(_ command: ReadingCommand) -> String {
+        switch command {
+        case .speak(let text): return reader.speak(text) ? "reading" : "busy"
+        case .pause: reader.pause()
+        case .resume: reader.resume()
+        case .stop: reader.stop()
+        case .status: break
+        }
+        return pill.model.phase.rawValue
+    }
+
+    @objc private func togglePause() {
+        if reader.isPaused { reader.resume() } else { reader.pause() }
+    }
+
+    @objc private func stopReading() { reader.stop() }
+
+    private func showReading(_ state: ReadAloud.State) {
+        levelTimer?.invalidate()
+        levelTimer = nil
+        pauseItem.isHidden = state == .idle || reader.previewVoice != nil
+        pauseItem.title = state == .paused ? "Resume Reading" : "Pause Reading"
+        stopItem.isHidden = state == .idle
+        readingSeparator.isHidden = state == .idle
+        switch state {
+        case .idle: pill.show(.idle); return
+        case .paused: pill.show(.paused); return
+        case .playing: pill.show(.reading)
+        }
+        levelTimer = Timer.scheduledTimer(withTimeInterval: 1.0 / 20, repeats: true) { [weak self] _ in
+            MainActor.assumeIsolated {
+                guard let self else { return }
+                self.pill.model.push(level: self.reader.playbackLevel)
+            }
+        }
     }
 
     private func updateMenuBar(visible: Bool, phase: PillPhase) {
@@ -168,6 +242,7 @@ final class NeeApplication: NSObject, NSApplicationDelegate {
     }
 
     private func startRecording() {
+        reader.stop()
         // Without access the recorder still runs but captures silence, which would look like nothing was heard.
         guard AVCaptureDevice.authorizationStatus(for: .audio) == .authorized else {
             pill.show(.idle, note: "Open Status to allow microphone access")
@@ -175,7 +250,11 @@ final class NeeApplication: NSObject, NSApplicationDelegate {
             return
         }
         // The engine may have died, or the model arrived after launch. It loads while the person talks.
-        if !engine.isRunning { _ = engine.start() }
+        guard engine.start() else {
+            pill.show(.idle, note: "Open Status to set up dictation")
+            handle(.finished)
+            return
+        }
         do {
             try recorder.start()
         } catch {
@@ -207,7 +286,7 @@ final class NeeApplication: NSObject, NSApplicationDelegate {
             // What was said should not stay on disk after it has been turned into text.
             defer { try? FileManager.default.removeItem(at: recording) }
             do {
-                let text = try await transcriber.transcribe(recording)
+                let text = try await transcriber.transcribe(recording, replacements: reader.dictionary.dictation)
                 if text.isEmpty {
                     pill.show(.idle, note: "Didn’t catch that")
                 } else {

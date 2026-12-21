@@ -46,7 +46,7 @@ struct Transcriber {
         throw URLError(.cannotConnectToHost)
     }
 
-    func transcribe(_ wav: URL) async throws -> String {
+    func transcribe(_ wav: URL, replacements: DictationReplacements) async throws -> String {
         try await waitUntilReady()
         let endpoint = Engine.baseURL.appendingPathComponent("v1/audio/transcriptions")
         let boundary = UUID().uuidString
@@ -62,8 +62,9 @@ struct Transcriber {
         let (data, response) = try await URLSession.shared.upload(for: request, from: body)
         guard (response as? HTTPURLResponse)?.statusCode == 200 else { throw URLError(.badServerResponse) }
         struct Reply: Decodable { let text: String }
-        return try JSONDecoder().decode(Reply.self, from: data).text
+        let transcript = try JSONDecoder().decode(Reply.self, from: data).text
             .trimmingCharacters(in: .whitespacesAndNewlines)
+        return replacements.apply(to: transcript)
     }
 }
 

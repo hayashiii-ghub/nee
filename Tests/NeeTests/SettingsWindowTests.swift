@@ -6,6 +6,60 @@ import Testing
 
 @MainActor
 struct SettingsWindowTests {
+    @Test func pillPreviewMovesOnlyWhileHovered() async throws {
+        guard let folder = ProcessInfo.processInfo.environment["SETTINGS_TEST_RENDER"] else { return }
+        _ = NSApplication.shared
+        let suite = "nee.preview.\(UUID())"
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let panel = NSPanel(contentRect: NSRect(x: 0, y: 0, width: 80, height: 40),
+                            styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
+        panel.isReleasedWhenClosed = false
+        panel.isOpaque = false
+        panel.backgroundColor = .clear
+        defer { panel.close() }
+        func preview(_ hover: Bool, reduceMotion: Bool = false) -> some View {
+            PillColorPreview(hovering: hover, reduceMotion: reduceMotion)
+                .defaultAppStorage(defaults)
+                .frame(width: 80, height: 40)
+        }
+        let host = NSHostingView(rootView: preview(false))
+        panel.contentView = host
+        panel.orderFrontRegardless()
+        func frame(_ name: String) async throws -> [Int] {
+            try await Task.sleep(for: .milliseconds(180))
+            host.layoutSubtreeIfNeeded()
+            let bitmap = try #require(host.bitmapImageRepForCachingDisplay(in: host.bounds))
+            host.cacheDisplay(in: host.bounds, to: bitmap)
+            let data = try #require(bitmap.representation(using: .png, properties: [:]))
+            try data.write(to: URL(fileURLWithPath: folder).appendingPathComponent("pill-\(name).png"))
+            // Glass highlights vary slightly when another test window gets focus. Measure the mouth itself.
+            func isInside(_ x: Int, _ y: Int) -> Bool {
+                guard let color = bitmap.colorAt(x: x, y: y)?.usingColorSpace(.sRGB) else { return false }
+                return color.alphaComponent > 0.9 && color.redComponent < 0.47
+            }
+            let w = bitmap.pixelsWide, h = bitmap.pixelsHigh
+            return [(0..<w).count { isInside($0, h / 2) }, (0..<h).count { isInside(w / 2, $0) }]
+        }
+        let rest = try await frame("rest")
+        host.rootView = preview(true)
+        try await Task.sleep(for: .milliseconds(300))
+        #expect(rest[0] > rest[1] && rest[1] > 0)
+        var frames = Set<[Int]>()
+        for n in 1...5 { frames.insert(try await frame("hover-\(n)")) }
+        #expect(!frames.contains(rest))
+        if !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion { #expect(frames.count > 1) }
+        host.rootView = preview(true, reduceMotion: true)
+        try await Task.sleep(for: .milliseconds(300))
+        let reduced = try await frame("reduced")
+        let still = try await frame("still")
+        #expect(reduced == still)
+        host.rootView = preview(false)
+        try await Task.sleep(for: .milliseconds(350))
+        let end = try await frame("end")
+        #expect(rest == end)
+    }
+
     @Test func editingShortcutCancelsOnSecondClickOrFocusLoss() throws {
         guard ProcessInfo.processInfo.environment["SETTINGS_TEST_RENDER"] != nil else { return }
         _ = NSApplication.shared
@@ -51,7 +105,26 @@ struct SettingsWindowTests {
         defer { defaults.removePersistentDomain(forName: suite) }
         let updates = AppUpdateController()
         let title = "nee."
-        let shortcut = DictationShortcut(defaults: defaults, onDown: {}, onUp: {})
+        let shortcut = AppShortcut(.dictate, defaults: defaults, onDown: {})
+        let readingShortcut = AppShortcut(.readSelection, defaults: defaults, onDown: {})
+        let useIrodori = ProcessInfo.processInfo.environment["NEE_TEST_IRODORI"] != nil
+        let root = URL.temporaryDirectory.appendingPathComponent(suite)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let chibi = ProcessInfo.processInfo.environment["NEE_CHIBI_DIR"].map { URL(fileURLWithPath: $0) }
+        let reader = ReadAloud(defaults: defaults, irodoriFolder: useIrodori ? nil : root.appendingPathComponent("irodori"),
+                               chibiFolder: chibi)
+        defer { reader.shutdown() }
+        let installer = ModelInstaller(root: root) { asset, file, report in
+            if asset == .standard { throw URLError(.badServerResponse) }
+            let handle = try FileHandle(forWritingTo: file)
+            try handle.truncate(atOffset: UInt64(asset.bytes / 2))
+            try handle.close()
+            await report(asset.bytes / 2)
+            try await Task.sleep(for: .seconds(10))
+        }
+        let downloads = ModelDownloads(engine: Engine(), reader: reader, installer: installer)
+        defer { downloads.stopForQuit() }
+        reader.refreshVoices()
         let menu = MenuBarPreference(defaults: defaults)
         let navigation = SettingsNavigation<DashboardPanel.Details>(defaults: defaults)
         let model = PillModel()
@@ -60,7 +133,9 @@ struct SettingsWindowTests {
         var status = missing
         #expect(navigation.showSetupOnce(.status, needed: !missing.canDictate))
         let controller = PanelController(title: title) { close in
-            DashboardPanel(model: model, status: status, statusNote: nil, shortcut: shortcut, menuBar: menu,
+            DashboardPanel(model: model, status: status, statusNote: nil, shortcut: shortcut,
+                           readingShortcut: readingShortcut, reader: reader, dictionary: reader.dictionary,
+                           dictationDownload: downloads.dictation, readingDownload: downloads.reading, menuBar: menu,
                            updates: updates, navigation: navigation, onClose: close).defaultAppStorage(defaults)
         }
         controller.show()
@@ -89,6 +164,24 @@ struct SettingsWindowTests {
         let screen = try #require(window.screen).visibleFrame
         #expect(window.frame.size == CGSize(width: 698, height: 400))
         try render("first-setup")
+        downloads.dictation.model = .nano
+        try await settle()
+        try render("setup-nano")
+        downloads.dictation.start()
+        try await settle()
+        #expect(downloads.dictation.percent == 50)
+        try render("downloading")
+        downloads.stopForQuit()
+        try await settle()
+        #expect(downloads.dictation.savedPercent == 50)
+        try render("resume")
+        downloads.dictation.cancel()
+        try await settle()
+        downloads.dictation.model = .standard
+        downloads.dictation.start()
+        try await settle()
+        #expect(downloads.dictation.error != nil)
+        try render("download-error")
         try await press(kVK_Escape)
         status = ready
         controller.show()
@@ -107,6 +200,42 @@ struct SettingsWindowTests {
             #expect(window.frame.size == CGSize(width: 698, height: 400))
             #expect(window.frame.minX == home.minX)
             try render("detail-\(index)")
+            if navigation.page == .dictionary {
+                #expect(reader.dictionary.customTerms.isEmpty)
+                try render("dictionary-empty")
+                #expect(reader.dictionary.save(term: "音羽", word: .init(reading: "おとわ", usage: .both)))
+                #expect(reader.dictionary.customTerms == ["音羽"])
+                try await settle()
+                try render("dictionary")
+                window.appearance = NSAppearance(named: .darkAqua)
+                try await settle()
+                try render("dictionary-dark")
+                window.appearance = NSAppearance(named: .aqua)
+            }
+            if navigation.page == .customize {
+                defaults.set(0x409AA0, forKey: PillTint.customKey)
+                defaults.set(0x409AA0, forKey: PillTint.storageKey)
+                try await settle()
+                try render("customize-custom-color")
+                defaults.removeObject(forKey: PillTint.customKey)
+                defaults.removeObject(forKey: PillTint.storageKey)
+                window.appearance = NSAppearance(named: .darkAqua)
+                try await settle()
+                try render("customize-dark")
+                window.appearance = NSAppearance(named: .aqua)
+                for voice in reader.chibiVoices {
+                    reader.voiceID = voice.id
+                    try await settle()
+                    try render("reading-\(voice.label)")
+                }
+                reader.voiceID = ""
+                if useIrodori && reader.chibiVoices.isEmpty {
+                    reader.voiceID = IrodoriVoice.bright.id
+                    try await settle()
+                    try render("reading-irodori")
+                    reader.voiceID = ""
+                }
+            }
             if navigation.page == .about {
                 updates.showReady { _ in }
                 try await settle()

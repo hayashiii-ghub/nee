@@ -1,3 +1,4 @@
+import Combine
 import SwiftUI
 
 enum PillTint {
@@ -65,10 +66,56 @@ enum PillSwatch: String, CaseIterable {
     }
 }
 
+struct PillColorSettings: View {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var hovering = false
+
+    var body: some View {
+        PreferenceGroup {
+            HStack(spacing: 8) {
+                PillColorPreview(hovering: hovering, reduceMotion: reduceMotion)
+                    .onHover { hovering = $0 }
+                    .help("Hover over the pill to see it move.")
+                Spacer(minLength: 0)
+                PillTintControl().accessibilityLabel("Pill color")
+            }
+            .padding(.horizontal, 10).frame(minHeight: 46)
+        }
+    }
+}
+
+struct PillColorPreview: View {
+    let hovering: Bool
+    let reduceMotion: Bool
+    @StateObject private var sample = PillModel()
+
+    var body: some View {
+        let size = hovering ? Pill.expandedSize : Pill.restingSize
+        PillView(model: sample)
+            .frame(width: size.width + 2 * Pill.margin, height: size.height + 2 * Pill.margin)
+            .animation(reduceMotion ? nil : .easeInOut(duration: 0.18), value: hovering)
+            .frame(width: Pill.expandedSize.width + 2 * Pill.margin, height: Pill.expandedSize.height + 2 * Pill.margin)
+            .contentShape(Rectangle())
+            .onChange(of: hovering, initial: true) { _, over in sample.phase = over ? .reading : .idle }
+            .task(id: hovering && !reduceMotion) {
+                guard hovering && !reduceMotion else { sample.level = 0; return }
+                // Use a synthetic envelope so a preview never touches the microphone or live pill.
+                let levels: [Float] = [0.18, 0.82, 0.24, 0.07, 0.67, 0.95, 0.12, 0.03, 0.01]
+                while !Task.isCancelled {
+                    for level in levels {
+                        sample.push(level: level)
+                        do { try await Task.sleep(for: .milliseconds(105)) } catch { return }
+                    }
+                }
+            }
+            .accessibilityLabel("Pill color preview")
+    }
+}
+
 struct PillTintControl: View {
     @AppStorage(PillTint.storageKey) private var tint = PillSwatch.rose.value
-
     @AppStorage(PillTint.customKey) private var custom = -1
+    @StateObject private var picker = PillColorPicker()
 
     var body: some View {
         HStack(spacing: 6) {
@@ -79,22 +126,25 @@ struct PillTintControl: View {
             if custom >= 0, !PillSwatch.allCases.contains(where: { $0.value == custom }) {
                 swatchButton(value: custom, title: "Custom color")
             }
-            ColorPicker("Choose a custom color", selection: Binding(
-                get: { PillTint.color(custom >= 0 ? custom : tint) },
-                set: { color in
-                    guard let value = PillTint.rgb(color) else { return }
-                    custom = value
-                    tint = value
+            Button {
+                picker.open(custom >= 0 ? custom : tint) { [custom = $custom, tint = $tint] value in
+                    custom.wrappedValue = value
+                    tint.wrappedValue = value
                 }
-            ), supportsOpacity: false)
-            .labelsHidden()
+            } label: {
+                Image(systemName: "paintpalette").foregroundStyle(.tint)
+            }
+            .buttonStyle(ClipIconButton(size: 28, iconSize: 17))
+            .accessibilityLabel("Choose a custom color")
             .help("Choose a custom color")
         }
+        .onDisappear { picker.close() }
     }
 
     private func swatchButton(value: Int, title: String) -> some View {
         let selected = tint == value
         return Button {
+            picker.close()
             tint = value
         } label: {
             Circle()
@@ -103,7 +153,7 @@ struct PillTintControl: View {
                     Circle().strokeBorder(.black.opacity(0.16), lineWidth: 0.75)
                 }
                 .frame(width: 20, height: 20)
-                .frame(width: 26, height: 28)
+                .frame(width: 24, height: 28)
                 .overlay {
                     if selected {
                         Circle().strokeBorder(.primary.opacity(0.8), lineWidth: 1.5)
@@ -115,5 +165,42 @@ struct PillTintControl: View {
         .help(title)
         .accessibilityLabel(title)
         .accessibilityAddTraits(selected ? .isSelected : [])
+    }
+}
+
+@MainActor
+private final class PillColorPicker: NSObject, ObservableObject {
+    // Let the color well own the panel connection without replacing the shared panel's target.
+    private let well = NSColorWell()
+    private var onChange: ((Int) -> Void)?
+    private var windowClose: AnyCancellable?
+
+    func open(_ value: Int, onChange: @escaping (Int) -> Void) {
+        if well.isActive && NSColorPanel.shared.isVisible { close(); return }
+        // A standalone settings window keeps its hosting view after the window closes.
+        if let window = NSApp.currentEvent?.window ?? NSApp.keyWindow {
+            windowClose = NotificationCenter.default.publisher(for: NSWindow.willCloseNotification, object: window)
+                .sink { [weak self] _ in self?.close() }
+        }
+        well.supportsAlpha = false
+        well.color = NSColor(PillTint.color(value))
+        well.target = self
+        well.action = #selector(changed)
+        self.onChange = onChange
+        well.activate(true)
+        NSColorPanel.shared.orderFront(nil)
+    }
+
+    func close() {
+        windowClose = nil
+        onChange = nil
+        if well.isActive {
+            well.deactivate()
+            NSColorPanel.shared.orderOut(nil)
+        }
+    }
+
+    @objc private func changed() {
+        if let value = PillTint.rgb(Color(nsColor: well.color)) { onChange?(value) }
     }
 }

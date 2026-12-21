@@ -125,7 +125,7 @@
 .languageButton:hover {
   color: var(--fg);
 }
-.page :is(a, button):focus-visible {
+.page :is(a, button, summary):focus-visible {
   outline: 2px solid var(--emphasis);
   outline-offset: 3px;
 }
@@ -208,7 +208,6 @@
   line-height: 1.35;
   letter-spacing: -0.02em;
   white-space: nowrap;
-  margin-inline-end: -0.08em;
 }
 .heroMeta {
   margin: 12px 0 0;
@@ -275,8 +274,8 @@
 }
 @media (min-width: 761px) {
   .setup li {
-    /* Share the heading, description, action and status rows when only one description wraps. */
-    grid-row: span 4;
+    /* Keep both actions aligned when only one description wraps. */
+    grid-row: span 3;
     grid-template-rows: subgrid;
   }
 }
@@ -293,33 +292,54 @@
   color: var(--description);
   font-size: var(--body-size);
   line-height: 1.7;
+  text-wrap: pretty;
+}
+.setup li:last-child p {
+  word-break: keep-all;
   text-wrap: balance;
 }
-.setup a,
-.setup button {
+.installActions {
+  width: 100%;
+}
+.setup .installActions a {
+  float: left;
+  margin-right: 22px;
+}
+.installActions p {
+  clear: both;
+}
+.setup :is(a, summary) {
   display: inline-flex;
   align-items: center;
   gap: 8px;
   min-height: 40px;
   padding: 0;
   margin: 8px 0 0;
-  background: none;
-  border: 0;
   cursor: pointer;
   color: var(--link);
-  font: inherit;
   font-size: var(--body-size);
   font-weight: 500;
 }
-.setup :is(button, a):hover {
+.setup summary::-webkit-details-marker {
+  display: none;
+}
+.setup summary::after {
+  content: "";
+  width: 6px;
+  height: 6px;
+  margin: 0 3px 3px;
+  border: solid currentColor;
+  border-width: 0 1.5px 1.5px 0;
+  transform: rotate(45deg);
+}
+.setup details[open] summary::after {
+  transform: rotate(225deg);
+  margin-block: 3px 0;
+}
+.setup :is(a, summary):hover {
   color: var(--emphasis);
   text-decoration: underline;
   text-underline-offset: 4px;
-}
-.copyStatus {
-  color: var(--muted);
-  font-size: var(--note-size);
-  display: block;
 }
 .footer .brand {
   font-size: 36px;
@@ -368,7 +388,7 @@
   }
   .page:lang(ja) .hero h1 {
     font-size: clamp(32px, 9.5vw, 50px);
-    margin-inline-end: -0.5em;
+    text-indent: 0.5em;
   }
   .lead {
     font-size: clamp(14px, 3.9vw, 17px);
