@@ -56,6 +56,24 @@ if [[ ! -x "$ENGINE_DIR/crispasr" || ! -f "$ENGINE_DIR/libc2pa_c.dylib" ]]; then
 fi
 
 cd "$ROOT_DIR"
+# A release must use the reviewed voices even when a local audition directory is set.
+reader="$ROOT_DIR/Assets/Chibi"
+if [[ "$MODE" != "package" && -n "${NEE_CHIBI_DIR:-}" ]]; then
+  reader="$NEE_CHIBI_DIR"
+fi
+verify_reader() (
+  cd "$1"
+  shasum -a 256 -c <<'CHECKSUMS'
+36dbd4235ba07efde1f88e70f553403b04a0d964892d21afbcdb28f41bcd3bd8  LICENSE
+578c5767fe5e3e4b6c5b307f1082b93731ef93ccecec0bfbe16a62a9465e7469  bright-110240-q4.gguf
+4b64f5a393befc4a55faae462c1779041dd515c5d774cba310dd8a785077c391  chibi_tts_bg.wasm
+da469c7ad05fd09d17d74dfc63ae5a3868f228a9229c6eef6245c751afac0e26  chibi_yomi_bg.wasm
+0f9649753467613c120bab3418d26e299bb3623ebd2858ba2f325ce6b2d87173  reader.js
+81fe65501b38d1428b8b23b721163d4cd80a2add9789f30fa1b66f799c0e5c3e  words.tsv
+a3257c28c7c8666c9918bcd59e9865098d94382af58bb515198816bade85a873  yomi-int4.gguf
+CHECKSUMS
+)
+verify_reader "$reader"
 swift build -c "$CONFIGURATION"
 BUILD_BINARY="$(swift build -c "$CONFIGURATION" --show-bin-path)/nee"
 
@@ -74,8 +92,11 @@ install_name_tool -add_rpath "@executable_path/../Frameworks" "$APP_CONTENTS/Mac
 # crispasr loads libc2pa_c.dylib from its own folder.
 cp "$ENGINE_DIR/crispasr" "$ENGINE_DIR/libc2pa_c.dylib" "$APP_CONTENTS/Helpers/"
 cp "$ENGINE_DIR/LICENSE" "$ENGINE_DIR/THIRD_PARTY_NOTICES.txt" "$APP_CONTENTS/Resources/crispasr/"
-cp "$ROOT_DIR"/Assets/MenuBar{,Recording,Transcribing}Template.svg "$ROOT_DIR/LICENSE" "$ROOT_DIR/THIRD_PARTY_NOTICES.md" "$APP_CONTENTS/Resources/"
+cp "$ROOT_DIR"/Assets/MenuBar{,Recording,Transcribing,Reading}Template.svg "$ROOT_DIR/LICENSE" "$ROOT_DIR/THIRD_PARTY_NOTICES.md" "$APP_CONTENTS/Resources/"
 cp "$ROOT_DIR/site/public/nee/nee-wordmark.svg" "$APP_CONTENTS/Resources/"
+mkdir -p "$APP_CONTENTS/Resources/Chibi"
+cp "$reader"/{reader.js,chibi_tts_bg.wasm,chibi_yomi_bg.wasm,bright-110240-q4.gguf,yomi-int4.gguf,words.tsv,LICENSE} \
+  "$APP_CONTENTS/Resources/Chibi/"
 xcrun actool "$ROOT_DIR/Assets/nee.icon" \
   --compile "$APP_CONTENTS/Resources" \
   --platform macosx \
@@ -165,6 +186,7 @@ case "$MODE" in
     COPYFILE_DISABLE=1 ditto -c -k --keepParent --norsrc --noextattr --noqtn --noacl "$APP_BUNDLE" "$ZIP_PATH"
     ditto -x -k "$ZIP_PATH" "$work_dir/check"
     codesign --verify --deep --strict "$work_dir/check/nee.app"
+    verify_reader "$work_dir/check/nee.app/Contents/Resources/Chibi"
     # generate_appcast describes every archive in a folder, so it gets one holding only this zip.
     mkdir "$work_dir/archives"
     cp "$ZIP_PATH" "$work_dir/archives/"

@@ -24,6 +24,10 @@ struct DictationStatus {
             return Summary(title: "Recording…", detail: "Release or tap again to finish.")
         case .transcribing:
             return Summary(title: "Transcribing…", detail: "Turning speech into text on this Mac.")
+        case .reading:
+            return Summary(title: "Reading aloud", detail: "Right-click the pill to pause or stop.")
+        case .paused:
+            return Summary(title: "Reading paused", detail: "Right-click the pill to resume or stop.")
         case .idle:
             break
         }

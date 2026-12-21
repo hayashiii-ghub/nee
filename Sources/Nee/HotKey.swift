@@ -3,12 +3,21 @@ import Foundation
 
 /// A system-wide shortcut that reports both press and release, which holding to talk needs.
 final class HotKey {
+    enum Action: UInt32 {
+        case dictate = 1, readSelection
+
+        var standard: ShortcutBinding { self == .dictate ? .standard : .readSelection }
+        var name: String { self == .dictate ? "Dictation" : "Read selection" }
+    }
+
+    private let id: EventHotKeyID
     private var hotKeyReference: EventHotKeyRef?
     private var eventHandlerReference: EventHandlerRef?
     private let onDown: () -> Void
     private let onUp: () -> Void
 
-    init?(keyCode: UInt32, modifiers: UInt32, onDown: @escaping () -> Void, onUp: @escaping () -> Void) {
+    init?(action: Action, binding: ShortcutBinding, onDown: @escaping () -> Void, onUp: @escaping () -> Void) {
+        id = EventHotKeyID(signature: 0x4E454548, id: action.rawValue)
         self.onDown = onDown
         self.onUp = onUp
 
@@ -21,6 +30,11 @@ final class HotKey {
             { _, event, context in
                 guard let event, let context else { return OSStatus(eventNotHandledErr) }
                 let hotKey = Unmanaged<HotKey>.fromOpaque(context).takeUnretainedValue()
+                var key = EventHotKeyID()
+                guard GetEventParameter(event, EventParamName(kEventParamDirectObject), EventParamType(typeEventHotKeyID),
+                                        nil, MemoryLayout<EventHotKeyID>.size, nil, &key) == noErr,
+                      key.signature == hotKey.id.signature, key.id == hotKey.id.id
+                else { return OSStatus(eventNotHandledErr) }
                 let pressed = GetEventKind(event) == UInt32(kEventHotKeyPressed)
                 DispatchQueue.main.async { [weak hotKey] in
                     guard let hotKey else { return }
@@ -36,9 +50,9 @@ final class HotKey {
         guard handlerStatus == noErr else { return nil }
 
         let registrationStatus = RegisterEventHotKey(
-            keyCode,
-            modifiers,
-            EventHotKeyID(signature: 0x4E454548, id: 1),
+            binding.keyCode,
+            binding.modifiers,
+            id,
             GetApplicationEventTarget(),
             OptionBits(kEventHotKeyExclusive),
             &hotKeyReference

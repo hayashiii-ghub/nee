@@ -60,12 +60,29 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
-## Cohere Transcribe 2
+## Cohere Transcribe 2 and Nano
 
 Source: <https://huggingface.co/CohereLabs/cohere-transcribe-2.0>
 
-The speech model is not part of the app or of this repository; it is downloaded separately. Cohere
-licenses it under the Apache License 2.0.
+Nano: <https://huggingface.co/CohereLabs/cohere-transcribe-2.0-nano>
+
+The app downloads the selected GGUF model separately from cstr on Hugging Face.
+Cohere licenses both models under the Apache License 2.0.
+
+## chibi-tts, chibi-yomi and chibi-runtime
+
+The Japanese reader includes [chibi-runtime 0.2.0](https://www.npmjs.com/package/chibi-runtime/v/0.2.0),
+[chibi-yomi and its dictionary](https://huggingface.co/simulacra-inc/chibi-yomi/tree/d76d99c3c193db5bdd3086cb1723e80fb70749fd)
+and a modified [chibi-tts model](https://huggingface.co/simulacra-inc/chibi-tts/tree/f1d97065f3bd87586e2af41aef24e9acc8569c95)
+from simulacra-inc. The Apache License 2.0 for these components is included in
+`Contents/Resources/Chibi/LICENSE`.
+
+- `bright-110240-q4.gguf` was fine-tuned with locally generated
+  [Irodori-TTS v5 Small PDD 4step](https://huggingface.co/dena-ai/Irodori-TTS-v5-Small-PDD-4step)
+  samples to add the Bright voice, then converted to int4. Bright is displayed as nee,
+  and the original voices mio and yamato as nene and neo.
+- `reader.js` bundles the runtime with nee.'s offline WebKit entry point.
+  `yomi-int4.gguf` provides the Japanese readings with `words.tsv`.
 
 ## Typefaces
 

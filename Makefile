@@ -1,15 +1,18 @@
 .PHONY: build check run install package engine
 
 VERSION ?=
+NEE_CHIBI_DIR ?= $(CURDIR)/Assets/Chibi
 
 build:
 	swift build
 
 check:
-	swift test
+	NEE_CHIBI_DIR="$(NEE_CHIBI_DIR)" swift test
 	bash -n script/build_and_run.sh
 	bash -n script/engine_version.sh
 	bash -n script/fetch_engine.sh
+	bash -n script/install_irodori.sh
+	bash -n script/prepare_chibi.sh
 	@# The settings panel sources are mirrored by hand from cc: and ato?. No repository depends on
 	@# another, so this only compares the copies when a cc: checkout sits beside this one.
 	@if [ -d ../cc/Sources/CC/Shared ] && ! diff -r Sources/Nee/Shared ../cc/Sources/CC/Shared; then \

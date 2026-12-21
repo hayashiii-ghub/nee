@@ -5,9 +5,16 @@ final class Engine {
     private static let host = "127.0.0.1"
     private static let port = 8793
     static let baseURL = URL(string: "http://\(host):\(port)")!
-    static let modelsDirectory = FileManager.default
+    static let supportDirectory = FileManager.default
         .urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
-        .appendingPathComponent("nee/models", isDirectory: true)
+        .appendingPathComponent("nee", isDirectory: true)
+    static let modelsDirectory = supportDirectory.appendingPathComponent("models", isDirectory: true)
+
+    static func model(in directory: URL) throws -> URL? {
+        try FileManager.default.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil)
+            .filter { $0.pathExtension == "gguf" }
+            .min { $0.lastPathComponent < $1.lastPathComponent }
+    }
 
     enum Readiness: String {
         case stopped = "Stopped"
@@ -43,12 +50,9 @@ final class Engine {
 
     /// Returns false when the engine or a model file is missing.
     func start() -> Bool {
+        if isRunning { return true }
         let helper = Bundle.main.bundleURL.appendingPathComponent("Contents/Helpers/crispasr")
-        // Whichever model file sits in the folder is used, so switching models is swapping the file.
-        let model = (try? FileManager.default.contentsOfDirectory(at: Self.modelsDirectory, includingPropertiesForKeys: nil))?
-            .filter { $0.pathExtension == "gguf" }
-            .sorted { $0.lastPathComponent < $1.lastPathComponent }
-            .first
+        let model = try? Self.model(in: Self.modelsDirectory)
         missingModel = model == nil
         guard let model, FileManager.default.isExecutableFile(atPath: helper.path) else { return false }
 

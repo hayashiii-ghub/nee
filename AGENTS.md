@@ -7,6 +7,8 @@ Keep user instructions in `README.md` and repository rules here. Ask before addi
 - Keep `work.hayashigoto.nee`, `nee.app`, the executable and the model path stable. Finder gets `nee.` from the localized display name. Keep the unlocalized display name aligned with the filename.
 - The pill must never activate the app or become key. Keep the hold/tap behavior in `Dictation.swift`, the menu bar states and the site demo in sync. Center the mouth at 65% of the app icon and favicon height. The app and site share `site/public/nee/nee-wordmark.svg`.
 - Pin the CrispASR version and archive checksum together in `script/engine_version.sh`. Pin model revisions and checksums in `script/fetch_engine.sh` and match the full model link in the README. Run `make engine` after changing versions. The first sorted `.gguf` in `~/Library/Application Support/nee/models` is loaded by the bundled helper on `127.0.0.1:8793`.
+- Keep dictation model URLs, sizes and checksums in `ModelInstaller.swift` aligned with `script/fetch_engine.sh`. Keep dictation models, recordings and the legacy Irodori reader assets out of the bundle.
+- All builds ship the three offline Japanese voices (nee, nene, neo) in `Assets/Chibi/`. Keep checksums in `script/build_and_run.sh` and third-party notices in sync. Rebuild the runtime with `script/prepare_chibi.sh` when `script/chibi.js` changes. Verify the archive with the shipped assets, not local development paths.
 - `make run` and `make install` stop running copies. Without the login Keychain certificate `nee Code Signing`, these builds fall back to ad-hoc signing and macOS grants can reset. Preserve the certificate and never log or export private keys.
 
 ## Development

@@ -6,7 +6,10 @@ import SwiftUI
 struct DashboardView: View {
     let model: PillModel
     let engine: Engine
-    let shortcut: DictationShortcut
+    let shortcut: AppShortcut
+    let readingShortcut: AppShortcut
+    let reader: ReadAloud
+    let downloads: ModelDownloads
     let menuBar: MenuBarPreference
     let updates: AppUpdateController
     let navigation: SettingsNavigation<DashboardPanel.Details>
@@ -26,7 +29,9 @@ struct DashboardView: View {
                 canPaste: AXIsProcessTrusted()
             )
             DashboardPanel(model: model, status: status, statusNote: statusNote,
-                           shortcut: shortcut, menuBar: menuBar, updates: updates,
+                           shortcut: shortcut, readingShortcut: readingShortcut, reader: reader, dictionary: reader.dictionary,
+                           dictationDownload: downloads.dictation, readingDownload: downloads.reading,
+                           menuBar: menuBar, updates: updates,
                            navigation: navigation, onClose: onClose)
         }
         .task {
@@ -61,7 +66,12 @@ struct DashboardPanel: View {
     let model: PillModel
     let status: DictationStatus
     let statusNote: String?
-    @ObservedObject var shortcut: DictationShortcut
+    @ObservedObject var shortcut: AppShortcut
+    @ObservedObject var readingShortcut: AppShortcut
+    @ObservedObject var reader: ReadAloud
+    @ObservedObject var dictionary: SpeechDictionary
+    @ObservedObject var dictationDownload: ModelDownload
+    let readingDownload: ModelDownload
     @ObservedObject var menuBar: MenuBarPreference
     @ObservedObject var updates: AppUpdateController
     @ObservedObject var navigation: SettingsNavigation<Details>
@@ -70,7 +80,8 @@ struct DashboardPanel: View {
     enum Details: String, CaseIterable {
         case status = "Status"
         case shortcut = "Shortcuts"
-        case color = "Pill color"
+        case customize = "Customize"
+        case dictionary = "Dictionary"
         case about = "About nee."
     }
 
@@ -108,8 +119,13 @@ struct DashboardPanel: View {
                 } else {
                     Text(status.summary.title)
                 }
-            case .shortcut: Text(shortcut.binding.displayString).accessibilityLabel(shortcut.binding.accessibilityString)
-            case .color: pillPreview
+            case .shortcut: shortcutSummary
+            case .customize:
+                Text(reader.voiceName)
+                pillPreview
+            case .dictionary:
+                let count = dictionary.customTerms.count
+                Text(count == 1 ? "1 custom word" : "\(count) custom words")
             case .about: AboutVersion(updates: updates)
             }
         } actions: { _ in
@@ -117,12 +133,13 @@ struct DashboardPanel: View {
         } detail: { page in
             switch page {
             case .status: statusSection
-            case .shortcut: dictationSettings
-            case .color:
-                PreferenceGroup {
-                    PreferenceRow("Preview") { pillPreview }
-                    PillTintControl().frame(maxWidth: .infinity).padding(.vertical, 9)
-                }
+            case .shortcut:
+                shortcutSettings(shortcut, detail: "Hold to talk, or tap to start and stop.")
+                shortcutSettings(readingShortcut, detail: "Press again to stop reading.")
+            case .customize:
+                PillColorSettings()
+                ReadingSettings(reader: reader, download: readingDownload, shortcut: readingShortcut.binding, status: status)
+            case .dictionary: DictionarySettings(dictionary: dictionary)
             case .about:
                 AppAbout(updates: updates, helpURL: NeeApplication.helpURL,
                          releasesURL: URL(string: "https://github.com/hayashiii-ghub/nee/releases")!) {
@@ -130,6 +147,26 @@ struct DashboardPanel: View {
                 }
             }
         }
+    }
+
+    private var shortcutSummary: some View {
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: 14) {
+                shortcutLabel(shortcut, icon: "mic")
+                shortcutLabel(readingShortcut, icon: "speaker.wave.2")
+            }.fixedSize()
+            VStack(alignment: .trailing, spacing: 1) {
+                shortcutLabel(shortcut, icon: "mic")
+                shortcutLabel(readingShortcut, icon: "speaker.wave.2")
+            }.minimumScaleFactor(0.85)
+        }
+    }
+
+    private func shortcutLabel(_ key: AppShortcut, icon: String) -> some View {
+        Label(key.binding.displayString, systemImage: icon)
+            .labelStyle(PanelLabelStyle())
+            .help("\(key.action.name)  \(key.binding.displayString)")
+            .accessibilityLabel("\(key.action.name), \(key.binding.accessibilityString)")
     }
 
     private var pillPreview: some View {
@@ -141,15 +178,15 @@ struct DashboardPanel: View {
     @ViewBuilder private var statusSection: some View {
         if status.phase == .idle {
             SetupIntro(title: status.canDictate ? "Ready to dictate" : "Dictate on this Mac",
-                       detail: status.canDictate
-                         ? "Hold \(shortcut.binding.displayString) to talk, or tap to start and stop."
-                         : "Speech stays on this Mac. Set up a speech model and allow microphone access.")
+                       detail: setupDetail)
         } else {
             PreferenceRow(status.summary.title, detail: status.summary.detail) { pillPreview }
         }
         PreferenceGroup {
             switch status.engine {
-            case .modelMissing, .unavailable, .stopped:
+            case .modelMissing:
+                ModelDownloadRow(download: dictationDownload)
+            case .unavailable, .stopped:
                 PreferenceRow("Speech model", detail: status.engine?.rawValue, isWarning: true) {
                     statusAction(.setup)
                 }
@@ -169,7 +206,7 @@ struct DashboardPanel: View {
         }
         .buttonStyle(.link)
         PreferenceGroup("Optional") {
-            PreferenceRow("Auto-paste", detail: status.canPaste ? nil : "You can paste with ⌘V.") {
+            PreferenceRow("Accessibility", detail: "Paste and read selections.", compact: true) {
                 if status.canPaste {
                     Text("Allowed").foregroundStyle(.secondary)
                 } else {
@@ -185,11 +222,33 @@ struct DashboardPanel: View {
             } else {
                 HStack {
                     Spacer()
-                    Button("Not Now") { navigation.page = nil }.buttonStyle(SettingsActionButton())
+                    Button(dictationDownload.percent == nil ? "Not Now" : "Hide") {
+                        navigation.page = nil
+                    }.buttonStyle(SettingsActionButton())
                 }
                 .padding(.horizontal, 6)
             }
         }
+    }
+
+    private var setupDetail: String {
+        if status.canDictate {
+            return "Hold \(shortcut.binding.displayString) to talk, or tap to start and stop."
+        }
+        if status.engine == .modelMissing {
+            if dictationDownload.waiting {
+                return "Your download will resume automatically when the connection returns."
+            }
+            if dictationDownload.savedPercent != nil {
+                return "Resume your download, or cancel to choose a different model."
+            }
+            if dictationDownload.percent != nil {
+                return "You can close Settings. The download will continue while nee. is running."
+            }
+            return "We recommend Standard. Choose Lightweight to save space. Audio stays on this Mac."
+        }
+        return status.microphone == .authorized ? status.summary.detail
+            : "Speech stays on this Mac. Allow microphone access to dictate."
     }
 
     @ViewBuilder private func statusAction(_ action: DictationStatus.Action) -> some View {
@@ -203,22 +262,22 @@ struct DashboardPanel: View {
         }
     }
 
-    private var dictationSettings: some View {
-        PreferenceGroup {
-            PreferenceRow("Dictation shortcut", detail: "Hold to talk, or tap to start and stop.") {
-                ShortcutRecorder(binding: shortcut.binding, isRecording: shortcut.isEditing, actionName: "Dictation",
-                                 onBegin: shortcut.beginEditing, onCancel: shortcut.cancelEditing, onRecord: shortcut.apply)
+    private func shortcutSettings(_ key: AppShortcut, detail: String) -> some View {
+        let standard = key.action.standard
+        return PreferenceGroup {
+            PreferenceRow(key.action.name, detail: detail) {
+                ShortcutRecorder(binding: key.binding, isRecording: key.isEditing, actionName: key.action.name,
+                                 onBegin: key.beginEditing, onCancel: key.cancelEditing, onRecord: key.apply)
             }
             .frame(minHeight: 46)
             .disabled(status.phase != .idle)
-            if shortcut.binding != .standard {
-                let binding = ShortcutBinding.standard
-                ShortcutResetButton(shortcut: binding.keycaps.joined(), spokenShortcut: binding.accessibilityString) {
-                    shortcut.apply(.standard)
+            if key.binding != standard {
+                ShortcutResetButton(shortcut: standard.keycaps.joined(), spokenShortcut: standard.accessibilityString) {
+                    key.apply(standard)
                 }
                 .disabled(status.phase != .idle)
             }
-            if let error = shortcut.error {
+            if let error = key.error {
                 SettingsNote(error, isWarning: true)
             }
         }

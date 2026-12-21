@@ -40,7 +40,7 @@ export function bindLanguage(render: (language: SiteLanguage) => string) {
     if (next === language) return;
     const page = document.querySelector<HTMLElement>("[data-page]")!;
     // Both translations keep the same controls in the same order.
-    const controls = "a,button,input,select";
+    const controls = "a,button,input";
     const index = Array.from(page.querySelectorAll(controls)).findIndex(
       (el) => el === document.activeElement,
     );

@@ -2,30 +2,35 @@ import Combine
 import Foundation
 
 @MainActor
-final class DictationShortcut: ObservableObject {
+final class AppShortcut: ObservableObject {
     @Published private(set) var binding: ShortcutBinding
     @Published private(set) var isEditing = false
     @Published private(set) var error: String?
 
-    private let storageKey = "dictationShortcut.v2"
+    let action: HotKey.Action
+    private let storageKey: String
     private let defaults: UserDefaults
     private let onDown: () -> Void
     private let onUp: () -> Void
     private var hotKey: HotKey?
 
-    init(defaults: UserDefaults = .standard, onDown: @escaping () -> Void, onUp: @escaping () -> Void) {
+    init(_ action: HotKey.Action, defaults: UserDefaults = .standard,
+         onDown: @escaping () -> Void, onUp: @escaping () -> Void = {}) {
+        self.action = action
+        storageKey = action == .dictate ? "dictationShortcut.v2" : "readSelectionShortcut"
         self.defaults = defaults
         self.onDown = onDown
         self.onUp = onUp
         // An explicit choice of Option-V after the upgrade must survive the next launch.
         let current = defaults.data(forKey: storageKey)
-        if let data = current ?? defaults.data(forKey: "dictationShortcut"),
+        let previous = action == .dictate ? defaults.data(forKey: "dictationShortcut") : nil
+        if let data = current ?? previous,
            let saved = try? JSONDecoder().decode(ShortcutBinding.self, from: data),
            current != nil || saved != .previousStandard,
            saved.validationMessage == nil {
             binding = saved
         } else {
-            binding = .standard
+            binding = action.standard
         }
     }
 
@@ -67,6 +72,6 @@ final class DictationShortcut: ObservableObject {
 
     private func register(_ binding: ShortcutBinding) -> HotKey? {
         guard !binding.isReserved else { return nil }
-        return HotKey(keyCode: binding.keyCode, modifiers: binding.modifiers, onDown: onDown, onUp: onUp)
+        return HotKey(action: action, binding: binding, onDown: onDown, onUp: onUp)
     }
 }

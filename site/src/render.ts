@@ -1,4 +1,4 @@
-import { repositoryUrl, siteCopy, type SiteLanguage } from "./copy";
+import { readingSample, repositoryUrl, siteCopy, type SiteLanguage, voices } from "./copy";
 
 const downloadUrl = `${repositoryUrl}/releases/latest/download/nee-macos.zip`;
 const htmlEntities: Record<string, string> = {
@@ -28,11 +28,39 @@ function renderDemo(language: SiteLanguage, tint: string): string {
     <button class="speakButton" type="button" data-action="demo" aria-label="${escapeHtml(demo.pill)}">
       ${mouth}
     </button>
-    <div class="swatches" role="radiogroup" aria-label="${escapeHtml(demo.colorLabel)}">${swatches.join("")}</div>
-    <button class="demoPrompt" type="button" data-action="shortcut" aria-keyshortcuts="Alt+N" aria-label="${escapeHtml(demo.shortcut)}">
-      <kbd><span>⌥</span> option</kbd><kbd>N</kbd>
-      <span class="demoHint">${escapeHtml(demo.hint)}</span>
-    </button>
+    <div class="demoOptions">
+      <div class="swatches" role="radiogroup" aria-label="${escapeHtml(demo.colorLabel)}">${swatches.join("")}</div>
+      ${renderVoices(language)}
+    </div>
+    <div class="demoShortcuts">
+      <button class="demoPrompt" type="button" data-action="shortcut" aria-keyshortcuts="Alt+N" aria-label="${escapeHtml(demo.shortcut)}">
+        <kbd>⌥</kbd><kbd>N</kbd>
+        <span>${escapeHtml(demo.hint)}</span>
+      </button>
+      <button class="demoPrompt" type="button" data-action="read" aria-keyshortcuts="Alt+Shift+N" aria-label="${escapeHtml(demo.readShortcut)}">
+        <kbd>⌥</kbd><kbd>⇧</kbd><kbd>N</kbd>
+        <span>${escapeHtml(demo.read)}</span>
+      </button>
+    </div>
+  </div>`;
+}
+
+function renderVoices(language: SiteLanguage): string {
+  const copy = siteCopy[language].voices;
+  const samples = voices.map(
+    (id) => `<button type="button" class="voiceSample" data-action="sample" data-voice="${id}"
+      aria-label="${escapeHtml(`${copy.play} · ${id}`)}" title="${escapeHtml(copy[id])}" aria-describedby="transcript" aria-pressed="false">
+      <svg viewBox="0 0 12 12" width="10" height="10" fill="currentColor" aria-hidden="true">
+        <path d="M2 1.9a.8.8 0 0 1 1.2-.7l7.2 4.1a.8.8 0 0 1 0 1.4l-7.2 4.1a.8.8 0 0 1-1.2-.7Z"/>
+        <rect x="1.5" y="1.5" width="9" height="9" rx="1.5"/>
+      </svg>
+      ${escapeHtml(id)}
+      <audio preload="none" src="/nee/voice-${id}.mp3"></audio>
+    </button>`,
+  );
+  return `<div class="samples" role="group" aria-label="${escapeHtml(copy.title)}">
+    <span id="transcript" lang="ja" hidden>${escapeHtml(readingSample)}</span>
+    ${samples.join("")}
   </div>`;
 }
 
@@ -43,16 +71,10 @@ function renderSetup(language: SiteLanguage): string {
       <li>
         <h2>${escapeHtml(copy.installTitle)}</h2>
         <p>${escapeHtml(copy.installNote)}</p>
-        <a href="${downloadUrl}">${escapeHtml(copy.downloadZip)} <span aria-hidden="true">↓</span></a>
       </li>
       <li>
         <h2>${escapeHtml(copy.modelTitle)}</h2>
         <p>${escapeHtml(copy.modelNote)}</p>
-        <button type="button" data-action="copy-setup">
-          ${escapeHtml(copy.copySetupPrompt)}
-          <svg aria-hidden="true" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.35"><rect x="5" y="5" width="9" height="10" rx="2"/><path d="M3 11H2.5A1.5 1.5 0 0 1 1 9.5v-7A1.5 1.5 0 0 1 2.5 1H9a1.5 1.5 0 0 1 1.5 1.5V3"/></svg>
-        </button>
-        <span class="copyStatus" role="status" data-copy-status></span>
       </li>
     </ol>
   </section>`;
@@ -75,7 +97,7 @@ export function renderPage(language: SiteLanguage, tint = "rose"): string {
        <p class="lead">${copy.lead.map(escapeHtml).join("<br>")}</p></div>`,
     renderDemo(language, tint),
     `<div class="heroDownload">
-      <a class="button" href="#install">
+      <a class="button" href="${downloadUrl}">
         <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.55" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 2v10m-4-4 4 4 4-4M3 13v2.5A1.5 1.5 0 0 0 4.5 17h11a1.5 1.5 0 0 0 1.5-1.5V13"/></svg>
         ${escapeHtml(copy.downloadForMac)}
       </a>
