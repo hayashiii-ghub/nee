@@ -66,6 +66,10 @@ struct ReadingTests {
         #expect(parse(["speak", "-"], Data("一文目。\n二文目。".utf8)) == .speak("一文目。\n二文目。"))
         #expect(parse(["speak", "--if-idle", "-"], Data("報告です。".utf8)) == .speakIfIdle("報告です。"))
         #expect(parse(["speak", "--if-idle", "質問です。"]) == .speakIfIdle("質問です。"))
+        #expect(parse(["speak", "--help"]) == nil)
+        #expect(parse(["speak", "--if-idle", "-h"]) == nil)
+        #expect(parse(["speak", "Use --help"]) == .speak("Use --help"))
+        #expect(parse(["speak", "-"], Data("--help".utf8)) == .speak("--help"))
         #expect(parse(["speak", "--if-idle"]) == nil)
         #expect(parse(["speak", "--if-idle", "-"]) == nil)
         #expect(parse(["speak", "--if-idle", "-"], Data([0xff])) == nil)
@@ -83,6 +87,23 @@ struct ReadingTests {
         #expect(parse(["stop", "other"]) == nil)
         #expect(parse(["status"]) == .status)
         #expect(ReadingCommand.runIfRequested(["-NSDocumentRevisionsDebugMode", "YES"]) == nil)
+    }
+
+    @Test func helpNeverSendsAReadingCommand() async throws {
+        let name = "work.hayashigoto.nee.test.\(UUID())"
+        var received: [ReadingCommand] = []
+        let port = try #require(ReadingCommand.listen(portName: name) { command in
+            received.append(command)
+            return "reading"
+        })
+        defer { CFMessagePortInvalidate(port) }
+        let requests = [["speak", "--help"], ["speak", "-h"], ["speak", "--if-idle", "--help"],
+                        ["status", "--help"], ["pause", "-h"], ["ai-tools", "--help"]]
+        let results = await Task.detached {
+            requests.map { ReadingCommand.runIfRequested($0, portName: name) }
+        }.value
+        #expect(results.allSatisfy { $0 == 0 })
+        #expect(received.isEmpty)
     }
 
     @Test func idleOnlyReportsUseADistinctMessage() async throws {
