@@ -11,7 +11,6 @@ check:
 	bash -n script/build_and_run.sh
 	bash -n script/engine_version.sh
 	bash -n script/fetch_engine.sh
-	bash -n script/install_irodori.sh
 	bash -n script/prepare_chibi.sh
 	@# The settings panel sources are mirrored by hand from cc: and ato?. No repository depends on
 	@# another, so this only compares the copies when a cc: checkout sits beside this one.

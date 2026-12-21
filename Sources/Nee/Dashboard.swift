@@ -9,7 +9,7 @@ struct DashboardView: View {
     let shortcut: AppShortcut
     let readingShortcut: AppShortcut
     let reader: ReadAloud
-    let downloads: ModelDownloads
+    let dictationDownload: ModelDownload
     let menuBar: MenuBarPreference
     let updates: AppUpdateController
     let navigation: SettingsNavigation<DashboardPanel.Details>
@@ -31,13 +31,13 @@ struct DashboardView: View {
             )
             DashboardPanel(model: model, status: status, statusNote: statusNote,
                            shortcut: shortcut, readingShortcut: readingShortcut, reader: reader, dictionary: reader.dictionary,
-                           dictationDownload: downloads.dictation, readingDownload: downloads.reading,
-                           menuBar: menuBar, updates: updates, tools: tools,
+                           dictationDownload: dictationDownload, menuBar: menuBar, updates: updates, tools: tools,
                            navigation: navigation, onClose: onClose)
         }
         .task {
             while !Task.isCancelled {
                 engineState = await engine.readiness()
+                dictationDownload.refresh(active: engine.currentModel)
                 try? await Task.sleep(for: .seconds(2))
             }
         }
@@ -72,7 +72,6 @@ struct DashboardPanel: View {
     @ObservedObject var reader: ReadAloud
     @ObservedObject var dictionary: SpeechDictionary
     @ObservedObject var dictationDownload: ModelDownload
-    let readingDownload: ModelDownload
     @ObservedObject var menuBar: MenuBarPreference
     @ObservedObject var updates: AppUpdateController
     @ObservedObject var tools: AgentToolsController
@@ -146,7 +145,7 @@ struct DashboardPanel: View {
                 shortcutSettings(readingShortcut, detail: "Press again to stop reading.")
             case .customize:
                 PillColorSettings()
-                ReadingSettings(reader: reader, download: readingDownload, shortcut: readingShortcut.binding, status: status)
+                ReadingSettings(reader: reader, shortcut: readingShortcut.binding, status: status)
             case .dictionary: DictionarySettings(dictionary: dictionary)
             case .agents: AgentToolsView(tools: tools).onAppear { tools.refresh() }
             case .about:
@@ -193,18 +192,7 @@ struct DashboardPanel: View {
             PreferenceRow(status.summary.title, detail: status.summary.detail) { pillPreview }
         }
         PreferenceGroup {
-            switch status.engine {
-            case .modelMissing:
-                ModelDownloadRow(download: dictationDownload)
-            case .unavailable, .stopped:
-                PreferenceRow("Speech model", detail: status.engine?.rawValue, isWarning: true) {
-                    statusAction(.setup)
-                }
-            default:
-                PreferenceRow("Speech model") {
-                    Text(status.engine?.rawValue ?? "Checking…").foregroundStyle(.secondary)
-                }
-            }
+            ModelDownloadRow(download: dictationDownload, status: status)
             PreferenceRow("Microphone") {
                 switch status.microphone {
                 case .notDetermined:
@@ -255,7 +243,7 @@ struct DashboardPanel: View {
             if dictationDownload.percent != nil {
                 return "You can close Settings. The download will continue while nee. is running."
             }
-            return "We recommend Standard. Choose Lightweight to save space. Audio stays on this Mac."
+            return "Start with Nano for speed or choose Standard for accuracy. Audio stays on this Mac."
         }
         return status.microphone == .authorized ? status.summary.detail
             : "Speech stays on this Mac. Allow microphone access to dictate."

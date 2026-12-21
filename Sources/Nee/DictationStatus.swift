@@ -16,7 +16,7 @@ struct DictationStatus {
         var action: Action? = nil
     }
 
-    var canDictate: Bool { engine == .ready && microphone == .authorized }
+    var canDictate: Bool { engine?.canStart == true && microphone == .authorized }
 
     var summary: Summary {
         switch phase {
@@ -42,7 +42,7 @@ struct DictationStatus {
             return Summary(title: "Speech engine stopped", detail: "Check the setup and reopen \(NeeApplication.displayName)", action: .setup)
         case .unavailable:
             return Summary(title: "Engine not responding", detail: "Try reopening \(NeeApplication.displayName)", action: .setup)
-        case .ready:
+        case .ready, .standby:
             break
         }
         switch microphone {

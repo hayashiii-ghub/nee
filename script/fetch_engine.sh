@@ -6,8 +6,8 @@ ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 source "$ROOT_DIR/script/engine_version.sh"
 MODELS_DIR="$HOME/Library/Application Support/nee/models"
 
-# NEE_MODEL=nano fetches the 0.5 GB model for Macs with less memory.
-case "${NEE_MODEL:-full}" in
+# NEE_MODEL=full selects Standard on a clean install.
+case "${NEE_MODEL:-nano}" in
   full)
     MODEL_REPO="cstr/cohere-transcribe-2.0-GGUF"
     MODEL_REVISION="2965d8452a2b9f951439f66bc287ec469a4118af"

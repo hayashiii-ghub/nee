@@ -162,7 +162,7 @@ for (const language of ["en", "ja"] as const) {
     }
   });
 
-  test(`shows the two recommended models directly in ${language} setup`, () => {
+  test(`recommends Nano and mentions switching models later in ${language} setup`, () => {
     const html = renderPage(language);
     const setup = html.slice(html.indexOf('<section id="install"'), html.indexOf("</main>"));
     const copy = siteCopy[language];
@@ -178,8 +178,16 @@ for (const language of ["en", "ja"] as const) {
       setup,
       /<a\b|<button\b|<details\b|<summary\b|GB|Standard|Lightweight|Status/,
     );
-    assert.match(setup, /Cohere Transcribe 2 (or|または) Cohere Transcribe 2 Nano/);
-    assert.match(setup, /Skip this step if you only want to listen|読み上げだけなら不要/);
+    assert.equal(setup.match(/Cohere Transcribe 2/g)?.length, 1);
+    if (language === "ja") {
+      assert.match(setup, /Cohere Transcribe 2 Nano がおすすめ/);
+      assert.match(setup, /モデルは後から変更できます/);
+      assert.match(setup, /読み上げだけなら不要/);
+    } else {
+      assert.match(setup, /recommend Cohere Transcribe 2 Nano/);
+      assert.match(setup, /switch models later/);
+      assert.match(setup, /Skip this step if you only want to listen/);
+    }
     assert.doesNotMatch(html, /Irodori|irodori-|Mac標準の声|\.gguf|nee\/models/);
     const zip = "https://github.com/hayashiii-ghub/nee/releases/latest/download/nee-macos.zip";
     assert.ok(html.includes(`<a class="button" href="${zip}">`));

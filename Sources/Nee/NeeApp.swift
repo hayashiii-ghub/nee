@@ -29,9 +29,14 @@ final class NeeApplication: NSObject, NSApplicationDelegate {
     private var dictation = Dictation()
     private let recorder = Recorder()
     private let transcriber = Transcriber()
+    private let paster = Paster()
     private let engine = Engine()
     private let reader = ReadAloud()
-    private lazy var downloads = ModelDownloads(engine: engine, reader: reader)
+    private lazy var dictationDownload = ModelDownload(
+        active: engine.currentModel,
+        canSwitch: { [weak self] in self?.dictation.state == .idle },
+        onInstall: { [engine] model in try await engine.switchTo(model) }
+    )
     private var readingPort: CFMessagePort?
     private let pill = Pill()
     private let updates = AppUpdateController()
@@ -51,7 +56,7 @@ final class NeeApplication: NSObject, NSApplicationDelegate {
         }
     ) { [unowned self] close in
         DashboardView(model: pill.model, engine: engine, shortcut: shortcut, readingShortcut: readingShortcut,
-                      reader: reader, downloads: downloads, menuBar: menuBar,
+                      reader: reader, dictationDownload: dictationDownload, menuBar: menuBar,
                       updates: updates, navigation: navigation, onClose: close)
     }
     private lazy var shortcut = AppShortcut(.dictate,
@@ -115,9 +120,9 @@ final class NeeApplication: NSObject, NSApplicationDelegate {
         reader.onWord = { [weak self] in self?.pill.model.push(level: 0.95) }
         reader.onFailure = { [weak self] in self?.pill.show(.idle, note: $0) }
         readingPort = ReadingCommand.listen { [weak self] in self?.handleReading($0) ?? "busy" }
-        let started = engine.start()
-        if !started { pill.show(.idle, note: "Open Status to set up dictation") }
-        let needsSetup = !started || AVCaptureDevice.authorizationStatus(for: .audio) != .authorized
+        let hasModel = engine.prepare()
+        if !hasModel { pill.show(.idle, note: "Open Status to set up dictation") }
+        let needsSetup = !hasModel || AVCaptureDevice.authorizationStatus(for: .audio) != .authorized
         if !LaunchAtLogin.wasLaunchedAtLogin, navigation.showSetupOnce(.status, needed: needsSetup) {
             openDashboard()
         }
@@ -125,7 +130,7 @@ final class NeeApplication: NSObject, NSApplicationDelegate {
 
     func applicationWillTerminate(_ notification: Notification) {
         if let readingPort { CFMessagePortInvalidate(readingPort) }
-        downloads.stopForQuit()
+        dictationDownload.stopForQuit()
         reader.shutdown()
         engine.stop()
     }
@@ -243,6 +248,11 @@ final class NeeApplication: NSObject, NSApplicationDelegate {
     }
 
     private func startRecording() {
+        guard !dictationDownload.switching else {
+            pill.show(.idle, note: "Switching speech model…")
+            handle(.finished)
+            return
+        }
         reader.stop()
         // Without access the recorder still runs but captures silence, which would look like nothing was heard.
         guard AVCaptureDevice.authorizationStatus(for: .audio) == .authorized else {
@@ -251,7 +261,7 @@ final class NeeApplication: NSObject, NSApplicationDelegate {
             return
         }
         // The engine may have died, or the model arrived after launch. It loads while the person talks.
-        guard engine.start() else {
+        guard engine.beginDictation() else {
             pill.show(.idle, note: "Open Status to set up dictation")
             handle(.finished)
             return
@@ -259,6 +269,7 @@ final class NeeApplication: NSObject, NSApplicationDelegate {
         do {
             try recorder.start()
         } catch {
+            engine.scheduleIdleStop()
             pill.show(.idle, note: "Couldn’t start recording")
             handle(.finished)
             return
@@ -291,7 +302,7 @@ final class NeeApplication: NSObject, NSApplicationDelegate {
                 if text.isEmpty {
                     pill.show(.idle, note: "Didn’t catch that")
                 } else {
-                    switch Paster.paste(text) {
+                    switch paster.paste(text) {
                     case .sent: pill.show(.idle)
                     case .copied: pill.show(.idle, note: "Copied. Press ⌘V to paste")
                     case .failed: pill.show(.idle, note: "Couldn’t copy the text")
@@ -300,6 +311,7 @@ final class NeeApplication: NSObject, NSApplicationDelegate {
             } catch {
                 pill.show(.idle, note: "Couldn’t transcribe")
             }
+            engine.scheduleIdleStop()
             handle(.finished)
         }
     }

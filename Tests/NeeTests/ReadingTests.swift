@@ -135,6 +135,24 @@ struct ReadingTests {
         #expect(!reopened.isReading)
     }
 
+    @Test func bundledVoicesKeepTheNewLimitsAcrossRelaunches() throws {
+        guard let path = ProcessInfo.processInfo.environment["NEE_CHIBI_DIR"] else { return }
+        let suite = "nee.test.\(UUID())"
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let folder = URL(fileURLWithPath: path)
+        let reader = ReadAloud(defaults: defaults, chibiFolder: folder)
+        #expect(reader.volumeRange == 0...1.5)
+        #expect(ReadAloud.rateRange.lowerBound == AVSpeechUtteranceDefaultSpeechRate * 0.7)
+        reader.rate = ReadAloud.rateRange.upperBound
+        reader.volume = reader.volumeRange.upperBound
+        let system = ReadAloud(defaults: defaults, chibiFolder: nil)
+        #expect(system.volumeRange.upperBound == 1 && system.volume == 1)
+        let reopened = ReadAloud(defaults: defaults, chibiFolder: folder)
+        #expect(reopened.rate == AVSpeechUtteranceDefaultSpeechRate * 1.5)
+        #expect(reopened.volume == 1.5)
+    }
+
     @Test func japaneseReadingKeepsLinkLabelsAndCommands() {
         let url = "https://example.com/" + String(repeating: "path/", count: 30) + "page_(a)?id=123#456"
         var text = JapaneseReadingText("""
@@ -265,7 +283,7 @@ struct ReadingTests {
         #expect(text.nextLine() == nil)
     }
 
-    @Test func irodoriSplitsLongSelectionsWithoutLosingText() {
+    @Test func playbackSplitsLongSelectionsWithoutLosingText() {
         let text = "「もう終わった？」\n　はい！" + String(repeating: "テスト、これは長い文章です", count: 30)
         var remaining = text[...]
         var parts: [String] = []
@@ -294,6 +312,95 @@ struct ReadingTests {
         #expect(throws: CocoaError.self) { try ReadingAudio.pcm16(Data([0]), sampleRate: 48_000) }
     }
 
+    @Test func speechLevelingPreservesPausesAndSoftensVolumeChanges() throws {
+        func leveled(_ samples: [Int16]) throws -> [Float] {
+            let buffer = try ReadingAudio.pcm16(samples.withUnsafeBytes { Data($0) }, sampleRate: 24_000)
+            ReadingAudio.levelSpeech(buffer)
+            return Array(UnsafeBufferPointer(start: buffer.floatChannelData![0], count: Int(buffer.frameLength)))
+        }
+        let quiet = [Int16](repeating: 3_000, count: 7_200)
+        let loud = [Int16](repeating: 12_000, count: 7_200)
+        let pause = [Int16](repeating: 0, count: 1_200)
+        let mixed = try leveled(quiet + pause + loud)
+        #expect(mixed.count == 15_600)
+        #expect(mixed[7_200..<8_400].allSatisfy { $0 == 0 })
+        #expect((1.1...2.0).contains(mixed[12_000] / mixed[3_600]))
+        let reply = try leveled(quiet)
+        let report = try leveled(loud + loud)
+        #expect((1...2).contains(report[3_600] / reply[3_600]))
+        let lowNoise = try leveled([10, -10, 0])
+        #expect(lowNoise == [10, -10, 0].map { Float($0) * (0.78 / 32_768) })
+        #expect(try leveled([0]) == [0])
+    }
+
+    private func renderTone(volume: Float, speed: Float = 1, sampleRate: Double = 24_000,
+                            channels: AVAudioChannelCount = 1) throws -> [Float] {
+        let engine = AVAudioEngine()
+        let format = try #require(AVAudioFormat(standardFormatWithSampleRate: sampleRate, channels: channels))
+        try engine.enableManualRenderingMode(.offline, format: format, maximumFrameCount: 1024)
+        let playback = ReadingPlayback(worker: ToneWorker(), voice: (), text: "一。",
+            rate: AVSpeechUtteranceDefaultSpeechRate * speed, volume: volume, engine: engine)
+        defer { playback.stop() }
+        playback.play { _ in }
+        try #require(playback.started)
+        let block = try #require(AVAudioPCMBuffer(pcmFormat: format, frameCapacity: 1024))
+        var samples: [Float] = []
+        while samples.count < Int(sampleRate * 1.25) {
+            let status = try engine.renderOffline(1024, to: block)
+            try #require(status == .success && block.frameLength > 0)
+            let count = Int(block.frameLength)
+            let left = UnsafeBufferPointer(start: block.floatChannelData![0], count: count)
+            if channels == 2 {
+                let right = UnsafeBufferPointer(start: block.floatChannelData![1], count: count)
+                try #require(left.elementsEqual(right))
+            }
+            samples += left
+        }
+        return samples
+    }
+
+    @Test func stereoPlaybackHasTheSameLevelAtBothDeviceRates() throws {
+        func power(at sampleRate: Double) throws -> Double {
+            let samples = try renderTone(volume: 1.5, speed: 1.5, sampleRate: sampleRate, channels: 2)
+            #expect(samples.allSatisfy { $0.isFinite && abs($0) < 1 })
+            return samples.reduce(0.0) { $0 + Double($1 * $1) } / sampleRate
+        }
+        let earPods = try power(at: 44_100)
+        let speakers = try power(at: 48_000)
+        #expect(earPods > 0 && speakers > 0)
+        #expect(abs(10 * log10(earPods / speakers)) < 0.1)
+    }
+
+    @Test func boostedPlaybackPreservesMuteAndLimitsPeaksAtFullSpeed() throws {
+        let muted = try renderTone(volume: 0)
+        #expect(muted.allSatisfy { $0 == 0 })
+        let normal = try renderTone(volume: 1)
+        let boosted = try renderTone(volume: 1.5)
+        let fastNormal = try renderTone(volume: 1, speed: 1.5)
+        let fast = try renderTone(volume: 1.5, speed: 1.5)
+        let reference = try #require(normal[3000..<9000].max())
+        let input = try ReadingAudio.pcm16(ToneWorker.data, sampleRate: 24_000)
+        ReadingAudio.levelSpeech(input)
+        let leveled = try #require(UnsafeBufferPointer(start: input.floatChannelData![0] + 3_000, count: 6_000).max())
+        #expect((3.9...4.1).contains(20 * log10(reference / leveled)))
+        for (base, signal) in [(normal, boosted), (fastNormal, fast)] {
+            #expect(signal.allSatisfy { $0.isFinite && abs($0) < 1 })
+            for range in [3_000..<6_000, 13_000..<15_000] {
+                let peak = try #require(base[range].max())
+                let boostedPeak = try #require(signal[range].max())
+                #expect((1.48...1.52).contains(boostedPeak / peak))
+            }
+            #expect(signal[13_000..<15_000].contains { abs($0) > 0.6 })
+        }
+        func duration(_ samples: [Float]) throws -> Double {
+            let first = try #require(samples.firstIndex { abs($0) > 0.05 })
+            let last = try #require(samples.lastIndex { abs($0) > 0.05 })
+            return Double(last - first)
+        }
+        let speed = try duration(boosted) / duration(fast)
+        #expect((1.45...1.55).contains(speed))
+    }
+
     @Test func automaticVoiceStartsLongSelectionsWithSystemSpeech() async throws {
         guard ProcessInfo.processInfo.environment["SETTINGS_TEST_RENDER"] != nil else { return }
         let suite = "nee.test.\(UUID().uuidString)"
@@ -315,34 +422,37 @@ struct ReadingTests {
         #expect(!reader.isReading)
     }
 
-    @Test func missingIrodoriFallsBackWithoutErasingTheSavedChoice() throws {
+    @Test func missingBundleUsesSystemSpeechAndPreservesSavedIDs() throws {
         let suite = "nee.test.\(UUID().uuidString)"
         let defaults = try #require(UserDefaults(suiteName: suite))
         defer { defaults.removePersistentDomain(forName: suite) }
-        defaults.set(IrodoriVoice.bright.id, forKey: "readingVoice")
-        let reader = ReadAloud(defaults: defaults, irodoriFolder: URL.temporaryDirectory.appendingPathComponent(suite))
-        reader.refreshVoices()
-        #expect(reader.irodoriVoices.isEmpty)
-        #expect(reader.voiceName == "Automatic")
-        #expect(reader.voiceID == "irodori.bright")
-    }
-
-    @Test func builtInVoiceIDsAreSeparateFromIrodoriAndSurviveAnAbsentBundle() throws {
-        let suite = "nee.test.\(UUID().uuidString)"
-        let defaults = try #require(UserDefaults(suiteName: suite))
-        defer { defaults.removePersistentDomain(forName: suite) }
-        #expect(ChibiVoice.bright.id != IrodoriVoice.bright.id)
-        defaults.set(ChibiVoice.bright.id, forKey: "readingVoice")
-        let reader = ReadAloud(defaults: defaults, chibiFolder: nil)
-        #expect(reader.chibiVoices.isEmpty)
-        #expect(reader.selectedVoiceID.isEmpty)
-        #expect(reader.voiceName == "Automatic")
-        #expect(reader.voiceID == "chibi.bright")
+        for id in ["irodori.bright", ChibiVoice.bright.id] {
+            defaults.set(id, forKey: "readingVoice")
+            let reader = ReadAloud(defaults: defaults, chibiFolder: nil)
+            reader.refreshVoices()
+            #expect(reader.chibiVoices.isEmpty)
+            #expect(reader.selectedVoiceID.isEmpty)
+            #expect(reader.voiceName == "Automatic")
+            #expect(reader.voiceID == id && defaults.string(forKey: "readingVoice") == id)
+        }
     }
 
     @Test func builtInNamesKeepTheirModelAndPreferenceIDs() {
         #expect(ChibiVoice.allCases.map(\.label) == ["nee", "nene", "neo"])
         #expect(ChibiVoice.allCases.map(\.id) == ["chibi.bright", "chibi.mio", "chibi.yamato"])
+    }
+
+    @Test func bundledReaderCarriesItsLicenseAndModificationNotices() throws {
+        guard let path = ProcessInfo.processInfo.environment["NEE_CHIBI_DIR"] else { return }
+        let folder = URL(fileURLWithPath: path)
+        let license = try String(contentsOf: folder.appendingPathComponent("LICENSE"), encoding: .utf8)
+        #expect(license.contains("Apache License") && license.contains("Version 2.0, January 2004"))
+        let script = try String(contentsOf: folder.appendingPathComponent("reader.js"), encoding: .utf8)
+        #expect(script.hasPrefix("/*! Modified by hayashiii for nee."))
+        let model = try Data(contentsOf: folder.appendingPathComponent("bright-110240-q4.gguf"), options: .mappedIfSafe)
+        let header = String(decoding: model.prefix(512), as: UTF8.self)
+        #expect(header.contains("general.description") && header.contains("Modified by hayashiii for nee."))
+        #expect(header.contains("Bright") && header.contains("4-bit quantization"))
     }
 
     @Test func builtInVoicesSynthesizeDifferentJapaneseAudio() async throws {
@@ -382,7 +492,7 @@ struct ReadingTests {
         let reader = ReadAloud(defaults: defaults, chibiFolder: folder)
         defer { reader.shutdown() }
         reader.refreshVoices()
-        #expect(reader.voices.isEmpty && reader.irodoriVoices.isEmpty)
+        #expect(reader.voices.isEmpty)
         try #require(reader.chibiVoices == [.bright, .mio, .yamato])
         #expect(reader.voiceName == "nee")
         for id in ["irodori.bright", "irodori.male", "com.apple.voice.example", "chibi.bright"] {
@@ -407,7 +517,7 @@ struct ReadingTests {
         }
         for voice in reader.chibiVoices {
             reader.voiceID = voice.id
-            reader.rate = voice == .bright ? 0.65 : AVSpeechUtteranceDefaultSpeechRate
+            reader.rate = voice == .bright ? ReadAloud.rateRange.upperBound : AVSpeechUtteranceDefaultSpeechRate
             #expect(reader.voiceName == voice.label)
             #expect(reader.selectedVoiceID == voice.id)
             let reopened = ReadAloud(defaults: defaults, chibiFolder: folder)
@@ -482,57 +592,6 @@ struct ReadingTests {
         #expect(!reader.isReading && reader.outputListener == nil)
     }
 
-    @Test func irodoriPreviewsInterruptAndSwitchBackToApple() async throws {
-        guard ProcessInfo.processInfo.environment["NEE_TEST_IRODORI"] != nil else { return }
-        let suite = "nee.test.\(UUID().uuidString)"
-        let defaults = try #require(UserDefaults(suiteName: suite))
-        defer { defaults.removePersistentDomain(forName: suite) }
-        let reader = ReadAloud(defaults: defaults)
-        defer { reader.shutdown() }
-        reader.refreshVoices()
-        reader.volume = 0
-        var words = 0
-        var failures: [String] = []
-        reader.onWord = { words += 1 }
-        reader.onFailure = { failures.append($0) }
-        func waitForEnd() async throws -> Float {
-            var peak: Float = 0
-            for _ in 0..<750 where reader.isReading {
-                try await Task.sleep(for: .milliseconds(20))
-                peak = max(peak, reader.playbackLevel)
-            }
-            try #require(!reader.isReading)
-            return peak
-        }
-        try #require(reader.irodoriVoices == [.male, .female, .bright])
-        for voice in reader.irodoriVoices {
-            reader.voiceID = voice.id
-            reader.rate = voice == .bright ? 0.65 : AVSpeechUtteranceDefaultSpeechRate
-            #expect(reader.voiceName == voice.label)
-            reader.preview()
-            #expect(reader.isReading)
-            let peak = try await waitForEnd()
-            #expect(peak > 0)
-        }
-        #expect(reader.speak("最初の一文です。二つ目の文章も読み上げます。"))
-        for _ in 0..<250 where reader.playbackLevel == 0 { try await Task.sleep(for: .milliseconds(20)) }
-        #expect(reader.playbackLevel > 0)
-        reader.stop()
-        #expect(!reader.isReading && reader.playbackLevel == 0)
-        #expect(reader.speak("置き換える前の文章です。"))
-        #expect(reader.speak("一文目です。二文目です。ファイルを保存しました。次は、どこを直しますか？"))
-        let peak = try await waitForEnd()
-        #expect(peak > 0)
-        #expect(words == 0)
-        #expect(failures.isEmpty)
-        #expect(reader.speak("This is a voice preview."))
-        let englishPeak = try await waitForEnd()
-        #expect(englishPeak == 0)
-        #expect(words > 0)
-        reader.voiceID = ""
-        #expect(reader.voiceName == "Automatic")
-    }
-
     @Test func pauseResumesMidPhraseWithoutReplayingOrSkippingBuffers() async throws {
         guard ProcessInfo.processInfo.environment["SETTINGS_TEST_RENDER"] != nil else { return }
         let worker = MeterWorker()
@@ -564,8 +623,9 @@ struct ReadingTests {
     }
 
     @Test func outputChangeStopsPlaybackAndDiscardsQueuedSpeech() async throws {
-        guard ProcessInfo.processInfo.environment["NEE_TEST_IRODORI"] != nil else { return }
-        let worker = IrodoriWorker(folder: IrodoriWorker.directory)
+        guard let path = ProcessInfo.processInfo.environment["NEE_CHIBI_DIR"] else { return }
+        _ = NSApplication.shared
+        let worker = try #require(ChibiWorker(folder: URL(fileURLWithPath: path)))
         defer { worker.shutdown() }
         let engine = AVAudioEngine()
         let audio = ReadingPlayback(worker: worker, voice: .bright,
@@ -666,6 +726,26 @@ struct ReadingTests {
         #expect(peak == 0)
         #expect(words > 0)
     }
+}
+
+@MainActor
+private final class ToneWorker: ReadingWorker {
+    let sampleRate = 24_000.0
+
+    static let data: Data = {
+        // The first half stays below the limiter, the second would clip without it.
+        let samples: [Int16] = (0..<24_000).map { index in
+            let amplitude: Double = index < 12_000 ? 8_000 : 32_000
+            return Int16(amplitude * sin(Double(index) * .pi / 24))
+        }
+        return samples.withUnsafeBytes { Data($0) }
+    }()
+
+    func synthesize(_ text: String, voice: Void, receive: @escaping (Result<Data, Error>) -> Void) {
+        receive(.success(Self.data))
+    }
+
+    func cancel() {}
 }
 
 @MainActor

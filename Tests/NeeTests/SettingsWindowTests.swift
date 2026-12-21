@@ -107,12 +107,10 @@ struct SettingsWindowTests {
         let title = "nee."
         let shortcut = AppShortcut(.dictate, defaults: defaults, onDown: {})
         let readingShortcut = AppShortcut(.readSelection, defaults: defaults, onDown: {})
-        let useIrodori = ProcessInfo.processInfo.environment["NEE_TEST_IRODORI"] != nil
         let root = URL.temporaryDirectory.appendingPathComponent(suite)
         defer { try? FileManager.default.removeItem(at: root) }
         let chibi = ProcessInfo.processInfo.environment["NEE_CHIBI_DIR"].map { URL(fileURLWithPath: $0) }
-        let reader = ReadAloud(defaults: defaults, irodoriFolder: useIrodori ? nil : root.appendingPathComponent("irodori"),
-                               chibiFolder: chibi)
+        let reader = ReadAloud(defaults: defaults, chibiFolder: chibi)
         defer { reader.shutdown() }
         let installer = ModelInstaller(root: root) { asset, file, report in
             if asset == .standard { throw URLError(.badServerResponse) }
@@ -122,8 +120,8 @@ struct SettingsWindowTests {
             await report(asset.bytes / 2)
             try await Task.sleep(for: .seconds(10))
         }
-        let downloads = ModelDownloads(engine: Engine(), reader: reader, installer: installer)
-        defer { downloads.stopForQuit() }
+        let download = ModelDownload(installer: installer) { _ in }
+        defer { download.stopForQuit() }
         reader.refreshVoices()
         let menu = MenuBarPreference(defaults: defaults)
         let agentFixture = try AgentToolsFixture(in: root.appendingPathComponent("agents"))
@@ -138,7 +136,7 @@ struct SettingsWindowTests {
         let controller = PanelController(title: title) { close in
             DashboardPanel(model: model, status: status, statusNote: nil, shortcut: shortcut,
                            readingShortcut: readingShortcut, reader: reader, dictionary: reader.dictionary,
-                           dictationDownload: downloads.dictation, readingDownload: downloads.reading, menuBar: menu,
+                           dictationDownload: download, menuBar: menu,
                            updates: updates, tools: tools, navigation: navigation, onClose: close).defaultAppStorage(defaults)
         }
         controller.show()
@@ -167,25 +165,27 @@ struct SettingsWindowTests {
         let screen = try #require(window.screen).visibleFrame
         #expect(window.frame.size == CGSize(width: 698, height: 400))
         try render("first-setup")
-        downloads.dictation.model = .nano
+        #expect(download.model == .nano)
         try await settle()
         try render("setup-nano")
-        downloads.dictation.start()
+        download.start()
         try await settle()
-        #expect(downloads.dictation.percent == 50)
+        #expect(download.percent == 50)
         try render("downloading")
-        downloads.stopForQuit()
+        download.stopForQuit()
         try await settle()
-        #expect(downloads.dictation.savedPercent == 50)
+        #expect(download.savedPercent == 50)
         try render("resume")
-        downloads.dictation.cancel()
+        download.cancel()
         try await settle()
-        downloads.dictation.model = .standard
-        downloads.dictation.start()
+        download.model = .standard
+        download.start()
         try await settle()
-        #expect(downloads.dictation.error != nil)
+        #expect(download.error != nil)
         try render("download-error")
         try await press(kVK_Escape)
+        download.model = .nano
+        download.refresh(active: installer.destination(.nano))
         status = ready
         controller.show()
         try await settle()
@@ -216,6 +216,14 @@ struct SettingsWindowTests {
                 window.appearance = NSAppearance(named: .aqua)
             }
             if navigation.page == .customize {
+                if !reader.chibiVoices.isEmpty {
+                    let previous = (reader.rate, reader.volume)
+                    reader.rate = ReadAloud.rateRange.upperBound
+                    reader.volume = reader.volumeRange.upperBound
+                    try await settle()
+                    try render("reading-maximum")
+                    (reader.rate, reader.volume) = previous
+                }
                 defaults.set(0x409AA0, forKey: PillTint.customKey)
                 defaults.set(0x409AA0, forKey: PillTint.storageKey)
                 try await settle()
@@ -232,12 +240,6 @@ struct SettingsWindowTests {
                     try render("reading-\(voice.label)")
                 }
                 reader.voiceID = ""
-                if useIrodori && reader.chibiVoices.isEmpty {
-                    reader.voiceID = IrodoriVoice.bright.id
-                    try await settle()
-                    try render("reading-irodori")
-                    reader.voiceID = ""
-                }
             }
             if navigation.page == .agents {
                 #expect(tools.summary == "Set Up")

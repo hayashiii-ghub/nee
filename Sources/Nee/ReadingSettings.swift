@@ -4,7 +4,6 @@ import SwiftUI
 @MainActor
 struct ReadingSettings: View {
     @ObservedObject var reader: ReadAloud
-    @ObservedObject var download: ModelDownload
     let shortcut: ShortcutBinding
     let status: DictationStatus
 
@@ -25,18 +24,15 @@ struct ReadingSettings: View {
             PreferenceRow("Speed") {
                 let speed = reader.rate / AVSpeechUtteranceDefaultSpeechRate
                 let value = speed.formatted(.number.precision(.fractionLength(1...2))) + "×"
-                slider("Reading speed", value: $reader.rate, range: 0.35...0.65, display: value)
+                slider("Reading speed", value: $reader.rate, range: ReadAloud.rateRange, display: value)
             }
             PreferenceRow("Volume") {
-                slider("Reading volume", value: $reader.volume, range: 0...1,
+                slider("Reading volume", value: $reader.volume, range: reader.volumeRange,
                        display: reader.volume.formatted(.percent.precision(.fractionLength(0))))
             }
         }
         .disabled(reader.isReading)
         .onAppear { reader.refreshVoices() }
-        if reader.chibiVoices.isEmpty && reader.irodoriVoices.isEmpty {
-            PreferenceGroup { ModelDownloadRow(download: download) }
-        }
         if readingText {
             PreferenceGroup {
                 PreferenceRow(reader.isPaused ? "Paused" : "Reading aloud") {
@@ -107,16 +103,10 @@ struct ReadingSettings: View {
     }
 
     private var voicePicker: some View {
-        PreferenceRow("Voice", detail: voiceDetail) {
+        PreferenceRow("Voice") {
             Menu {
                 voiceChoice("Automatic", id: "")
                 Divider()
-                if !reader.irodoriVoices.isEmpty {
-                    ForEach(reader.irodoriVoices, id: \.id) { voice in
-                        voiceChoice(voice.label, id: voice.id)
-                    }
-                    Divider()
-                }
                 ForEach(languages, id: \.self) { language in
                     Menu(Locale(identifier: "en").localizedString(forIdentifier: language) ?? language) {
                         ForEach(reader.voices.filter { $0.language == language }, id: \.identifier) { voice in
@@ -130,11 +120,6 @@ struct ReadingSettings: View {
             .frame(maxWidth: 174, alignment: .trailing)
             .accessibilityLabel("Reading voice")
         }
-    }
-
-    private var voiceDetail: String? {
-        if reader.irodoriVoice != nil { return "Japanese" }
-        return download.installed && !reader.irodoriVoices.isEmpty ? "Irodori available" : nil
     }
 
     private var languages: [String] {
