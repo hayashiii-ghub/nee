@@ -3,6 +3,7 @@ import AVFoundation
 import CoreAudio
 import NaturalLanguage
 
+@MainActor
 enum SelectedText {
     enum Failure: String, Error {
         case permission = "Allow Accessibility in Status to read selected text"
@@ -10,21 +11,53 @@ enum SelectedText {
         case unavailable = "This app didn’t share the selection"
     }
 
-    static func read() throws -> String {
+    static func read() async throws -> String {
         guard AXIsProcessTrusted() else { throw Failure.permission }
         let system = AXUIElementCreateSystemWide()
         AXUIElementSetMessagingTimeout(system, 0.5)
-        var focused: CFTypeRef?
-        guard AXUIElementCopyAttributeValue(system, kAXFocusedUIElementAttribute as CFString, &focused) == .success,
-              let focused, CFGetTypeID(focused) == AXUIElementGetTypeID() else { throw Failure.unavailable }
-        let element = focused as! AXUIElement
-        func value(_ attribute: String) -> String? {
-            var result: CFTypeRef?
-            guard AXUIElementCopyAttributeValue(element, attribute as CFString, &result) == .success else { return nil }
-            return result as? String
+        if let focused = element(system, kAXFocusedUIElementAttribute) {
+            return try selectedText(in: focused)
         }
-        guard value(kAXSubroleAttribute) != kAXSecureTextFieldSubrole,
-              let selection = value(kAXSelectedTextAttribute) else { throw Failure.unavailable }
+        guard let front = NSWorkspace.shared.frontmostApplication,
+              front.bundleIdentifier == "com.google.Chrome" else { throw Failure.unavailable }
+        let app = AXUIElementCreateApplication(front.processIdentifier)
+        guard let window = element(app, kAXFocusedWindowAttribute),
+              let title = value(window, kAXTitleAttribute) as? String else { throw Failure.unavailable }
+
+        // Chrome builds its web accessibility tree asynchronously when a client first asks for the app role.
+        _ = value(app, kAXRoleAttribute)
+        return try await waitForChromeFocus(stillCurrent: {
+            front.isActive && element(app, kAXFocusedWindowAttribute) == window
+                && value(window, kAXTitleAttribute) as? String == title
+        }, selection: {
+            guard let focused = element(app, kAXFocusedUIElementAttribute) else { return nil }
+            return try selectedText(in: focused)
+        })
+    }
+
+    static func waitForChromeFocus(stillCurrent: () -> Bool, selection: () throws -> String?) async throws -> String {
+        for delay in [30, 60, 120, 200] {
+            try await Task.sleep(for: .milliseconds(delay))
+            guard stillCurrent() else { throw CancellationError() }
+            if let text = try selection() { return text }
+        }
+        throw Failure.unavailable
+    }
+
+    private static func value(_ item: AXUIElement, _ attribute: String) -> CFTypeRef? {
+        var result: CFTypeRef?
+        guard AXUIElementCopyAttributeValue(item, attribute as CFString, &result) == .success else { return nil }
+        return result
+    }
+
+    private static func element(_ item: AXUIElement, _ attribute: String) -> AXUIElement? {
+        guard let result = value(item, attribute), CFGetTypeID(result) == AXUIElementGetTypeID() else { return nil }
+        return (result as! AXUIElement)
+    }
+
+    private static func selectedText(in element: AXUIElement) throws -> String {
+        guard value(element, kAXSubroleAttribute) as? String != kAXSecureTextFieldSubrole,
+              let selection = value(element, kAXSelectedTextAttribute) as? String else { throw Failure.unavailable }
         let text = selection.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !text.isEmpty else { throw Failure.empty }
         return text
