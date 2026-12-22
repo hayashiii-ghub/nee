@@ -20,11 +20,12 @@ final class AgentToolsController: ObservableObject {
 
     var summary: String {
         if states.isEmpty { return "Checking…" }
-        if states.values.contains(.unavailable) { return "Unavailable" }
-        if states.values.contains(.conflict) { return "Needs review" }
+        if failed || states.values.contains(.unavailable) || states.values.contains(.conflict) {
+            return "Needs attention"
+        }
         if states.values.contains(.outdated) { return "Update available" }
         let count = states.values.filter { $0 == .installed }.count
-        return count == 0 ? "Set Up" : "\(count) installed"
+        return count == 0 ? "Set Up" : "\(count) connected"
     }
 
     func refresh() {
@@ -32,6 +33,7 @@ final class AgentToolsController: ObservableObject {
         busy = true
         Task {
             await load()
+            if failed { failed = false; message = nil }
             busy = false
         }
     }
@@ -68,7 +70,7 @@ struct AgentToolsView: View {
     @State private var removing: AgentClient?
 
     var body: some View {
-        SetupIntro(title: "Spoken reports", detail: "Install the skill for each tool you use. New chats start with speech off.")
+        SetupIntro(title: "Spoken reports", detail: "New chats start with speech off.")
         PreferenceGroup {
             ForEach(AgentClient.allCases) { client in
                 row(client)
@@ -87,13 +89,17 @@ struct AgentToolsView: View {
         } message: {
             Text("Remove the nee-speak skill for this tool. Other settings stay the same.")
         }
-        SettingsNote(tools.message ?? "In a new chat, try “Use nee for reports in this chat.”", isWarning: tools.failed)
+        if let message = tools.message {
+            SettingsNote(message, isWarning: tools.failed)
+        } else if tools.states.values.contains(.installed) {
+            SettingsNote("In a new chat, try “Use nee for reports in this chat.”")
+        }
     }
 
     private func row(_ client: AgentClient) -> some View {
         let status = tools.states[client]
         return VStack(alignment: .leading, spacing: 3) {
-            HStack(spacing: 10) {
+            HStack(spacing: 8) {
                 mark(client).frame(width: 24, height: 24).accessibilityHidden(true)
                 Text(client.title)
                 Spacer(minLength: 0)
@@ -106,8 +112,7 @@ struct AgentToolsView: View {
                     .buttonStyle(SettingsActionButton())
                     .accessibilityLabel("\(label) \(client.title)")
                 case .installed:
-                    Image(systemName: "checkmark.circle.fill").foregroundStyle(.green)
-                        .accessibilityLabel("Skill installed").help("Skill installed")
+                    ConnectedLabel()
                 case .conflict:
                     Button("Review…") { showFolder(client) }.buttonStyle(.link)
                 case .unavailable:
@@ -116,15 +121,12 @@ struct AgentToolsView: View {
                     ProgressView().controlSize(.small)
                 }
                 if status == .installed || status == .outdated {
-                    Menu {
+                    IntegrationMenu(name: client.title) {
                         Button("Show in Finder") { showFolder(client) }
                         Button("Disconnect…", role: .destructive) { removing = client }
-                    } label: {
-                        Image(systemName: "ellipsis").frame(width: 23, height: 26).contentShape(Rectangle())
                     }
-                    .menuStyle(.borderlessButton).menuIndicator(.hidden)
-                    .frame(width: 23).tint(.secondary)
-                    .accessibilityLabel("More for \(client.title)")
+                } else if tools.states.values.contains(where: { $0 == .installed || $0 == .outdated }) {
+                    Color.clear.frame(width: 24, height: 1)
                 }
             }
             .frame(minHeight: 34)
@@ -134,7 +136,7 @@ struct AgentToolsView: View {
                     .fixedSize(horizontal: false, vertical: true)
             }
         }
-        .padding(.horizontal, 13).padding(.vertical, 6)
+        .padding(.horizontal, 12).padding(.vertical, 6)
         .disabled(tools.busy)
         .accessibilityElement(children: .contain)
     }

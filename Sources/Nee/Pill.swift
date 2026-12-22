@@ -57,6 +57,8 @@ enum PillPhase: String {
 }
 
 final class PillModel: ObservableObject {
+    weak var trial: DictationTrial?
+    var tryDictation: () -> Void = {}
     @Published var phase: PillPhase = .idle
     @Published var statusNote: String?
     @Published var level: CGFloat = 0

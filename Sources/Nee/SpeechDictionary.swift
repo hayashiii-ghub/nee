@@ -28,17 +28,11 @@ final class SpeechDictionary: ObservableObject {
     init(defaults: UserDefaults, builtIns: [String: String]) {
         self.defaults = defaults
         self.builtIns = builtIns
-        let saved: [String: Word]
-        if let entries = defaults.dictionary(forKey: "speechDictionary") as? [String: [String: String]] {
-            saved = entries.compactMapValues { entry in
-                guard let reading = entry["reading"], !reading.isEmpty,
-                      let use = entry["usage"].flatMap(Usage.init(rawValue:)) else { return nil }
-                return Word(reading: reading, usage: use)
-            }
-        } else {
-            // Existing pronunciations were never intended to rewrite dictated text.
-            let old = defaults.dictionary(forKey: "readingPronunciations") as? [String: String] ?? [:]
-            saved = old.mapValues { Word(reading: $0, usage: .readAloud) }
+        let entries = defaults.dictionary(forKey: "speechDictionary") as? [String: [String: String]] ?? [:]
+        let saved = entries.compactMapValues { entry -> Word? in
+            guard let reading = entry["reading"], !reading.isEmpty,
+                  let use = entry["usage"].flatMap(Usage.init(rawValue:)) else { return nil }
+            return Word(reading: reading, usage: use)
         }
         let initial = builtIns.mapValues { Word(reading: $0, usage: .readAloud) }
             .merging(saved) { _, custom in custom }
@@ -91,7 +85,6 @@ final class SpeechDictionary: ObservableObject {
         }
         defaults.set(custom.mapValues { ["reading": $0.reading, "usage": $0.usage.rawValue] },
                      forKey: "speechDictionary")
-        defaults.removeObject(forKey: "readingPronunciations")
         dictation = Self.replacements(for: updated)
         words = updated
     }

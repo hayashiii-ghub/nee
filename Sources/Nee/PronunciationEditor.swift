@@ -19,9 +19,7 @@ struct DictionarySettings: View {
                     .buttonStyle(SettingsActionButton(primary: true))
             }
             .padding(.leading, 13).padding(.trailing, 8)
-            if terms.isEmpty {
-                SettingsNote("Add a word for dictation, reading aloud, or both.")
-            } else {
+            if !terms.isEmpty {
                 PreferenceGroup { wordRows(terms.sorted()) }
             }
         }
@@ -105,9 +103,7 @@ struct PronunciationEditor: View {
             Group {
                 if let conflict {
                     Text(conflict).foregroundStyle(.orange).lineLimit(2)
-                } else if name.isEmpty || word.reading.isEmpty {
-                    Text("Enter the written word and how to say it.").foregroundStyle(.secondary)
-                } else {
+                } else if !name.isEmpty && !word.reading.isEmpty {
                     Grid(alignment: .leading, horizontalSpacing: 12, verticalSpacing: 4) {
                         if usage != .readAloud { example("Dictation", from: word.reading, to: name) }
                         if usage != .dictation { example("Read aloud", from: name, to: word.reading) }

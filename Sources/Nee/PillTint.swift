@@ -67,20 +67,26 @@ enum PillSwatch: String, CaseIterable {
 }
 
 struct PillColorSettings: View {
+    @ObservedObject var reader: ReadAloud
+    let dictating: Bool
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var hovering = false
 
     var body: some View {
-        PreferenceGroup {
-            HStack(spacing: 8) {
-                PillColorPreview(hovering: hovering, reduceMotion: reduceMotion)
-                    .onHover { hovering = $0 }
-                    .help("Hover over the pill to see it move.")
-                Spacer(minLength: 0)
-                PillTintControl().accessibilityLabel("Pill color")
+        VStack(spacing: 6) {
+            Button {
+                if reader.previewVoice != nil { reader.stop() } else { reader.preview() }
+            } label: {
+                PillColorPreview(hovering: hovering || reader.previewVoice != nil, reduceMotion: reduceMotion)
+                    .scaleEffect(1.6).frame(width: 114, height: 46)
             }
-            .padding(.horizontal, 10).frame(minHeight: 46)
+            .buttonStyle(.plain)
+            .disabled(dictating || (reader.isReading && reader.previewVoice == nil))
+            .onHover { hovering = $0 }
+            .help("Preview the selected voice.")
+            PillTintControl().accessibilityLabel("Pill color")
         }
+        .frame(maxWidth: .infinity)
     }
 }
 

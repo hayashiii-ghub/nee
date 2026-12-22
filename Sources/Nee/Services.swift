@@ -4,7 +4,11 @@ import Carbon.HIToolbox
 
 final class Recorder {
     private var recorder: AVAudioRecorder?
-    private let url = FileManager.default.temporaryDirectory.appendingPathComponent("nee-recording.wav")
+    private let url: URL
+
+    init(directory: URL = FileManager.default.temporaryDirectory) {
+        url = directory.appendingPathComponent("nee-recording-\(UUID().uuidString).wav")
+    }
 
     func start() throws {
         // The speech model takes 16 kHz mono, so record that directly and skip a conversion step.
@@ -17,7 +21,10 @@ final class Recorder {
             AVLinearPCMIsBigEndianKey: false
         ])
         recorder.isMeteringEnabled = true
-        guard recorder.record() else { throw CocoaError(.fileWriteUnknown) }
+        guard recorder.record() else {
+            discard()
+            throw CocoaError(.fileWriteUnknown)
+        }
         self.recorder = recorder
     }
 
@@ -32,6 +39,10 @@ final class Recorder {
         recorder?.stop()
         recorder = nil
         return url
+    }
+
+    func discard() {
+        try? FileManager.default.removeItem(at: stop())
     }
 }
 
@@ -70,6 +81,25 @@ struct Transcriber {
 
 @MainActor
 struct Paster {
+    struct Target: Equatable {
+        let process: pid_t
+        let element: AXUIElement
+
+        static func focused() -> Self? {
+            guard AXIsProcessTrusted() else { return nil }
+            let system = AXUIElementCreateSystemWide()
+            AXUIElementSetMessagingTimeout(system, 0.2)
+            var value: CFTypeRef?
+            guard AXUIElementCopyAttributeValue(system, kAXFocusedUIElementAttribute as CFString, &value) == .success,
+                  let value, CFGetTypeID(value) == AXUIElementGetTypeID() else { return nil }
+            let element = value as! AXUIElement
+            var pid: pid_t = 0
+            guard AXUIElementGetPid(element, &pid) == .success, pid != getpid(),
+                  pid == NSWorkspace.shared.frontmostApplication?.processIdentifier else { return nil }
+            return Self(process: pid, element: element)
+        }
+    }
+
     enum Result { case sent, copied, failed }
 
     private let pasteboard: NSPasteboard
@@ -86,22 +116,28 @@ struct Paster {
         }
     }
 
-    private nonisolated static func pasteCommand() -> (() -> Void)? {
+    private nonisolated static func pasteCommand() -> ((pid_t) -> Void)? {
         guard AXIsProcessTrusted(),
               let source = CGEventSource(stateID: .combinedSessionState),
               let down = CGEvent(keyboardEventSource: source, virtualKey: CGKeyCode(kVK_ANSI_V), keyDown: true),
               let up = CGEvent(keyboardEventSource: source, virtualKey: CGKeyCode(kVK_ANSI_V), keyDown: false)
         else { return nil }
 
-        return {
+        return { process in
             for event in [down, up] {
                 event.flags = .maskCommand
-                event.post(tap: .cghidEventTap)
+                event.postToPid(process)
             }
         }
     }
 
-    func paste(_ text: String, sendPaste: (() -> Void)? = Paster.pasteCommand()) -> Result {
+    func deliver(_ text: String, to target: Target?, current: () -> Target? = Target.focused,
+                 sendPaste: ((pid_t) -> Void)? = Paster.pasteCommand()) -> Result {
+        guard let target, let sendPaste, target == current() else { return paste(text, sendPaste: nil) }
+        return paste(text, ifFocused: { target == current() }) { sendPaste(target.process) }
+    }
+
+    func paste(_ text: String, ifFocused: () -> Bool = { true }, sendPaste: (() -> Void)?) -> Result {
         guard let sendPaste else {
             pasteboard.clearContents()
             return pasteboard.setString(text, forType: .string) ? .copied : .failed
@@ -114,6 +150,8 @@ struct Paster {
 
         let change = pasteboard.prepareForNewContents(with: .currentHostOnly)
         guard pasteboard.writeObjects([item]), pasteboard.changeCount == change else { return .failed }
+        guard ifFocused() else { return .copied }
+        guard pasteboard.changeCount == change else { return .failed }
         sendPaste()
         return .sent
     }

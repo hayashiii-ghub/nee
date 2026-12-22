@@ -12,7 +12,7 @@ struct ReadingSettings: View {
 
     var body: some View {
         if !reader.chibiVoices.isEmpty {
-            PreferenceGroup("Voice") {
+            PreferenceGroup() {
                 ForEach(reader.chibiVoices, id: \.id) { voice in
                     builtInRow(voice)
                 }
@@ -55,9 +55,7 @@ struct ReadingSettings: View {
                 }
             }
         }
-        if status.canPaste && !readingText {
-            SettingsNote("Press \(shortcut.displayString) to read selected text or stop.")
-        } else if !status.canPaste {
+        if !status.canPaste {
             PreferenceRow("Read selected text", detail: "Allow Accessibility to use \(shortcut.displayString).") {
                 Button("Open Settings…", action: Paster.openPermissionSettings).buttonStyle(.link)
             }
@@ -78,7 +76,7 @@ struct ReadingSettings: View {
                     Text(voice.label).fontWeight(selected ? .semibold : .medium)
                     Spacer(minLength: 0)
                 }
-                .frame(minHeight: 32).contentShape(Rectangle())
+                .frame(minHeight: 36).contentShape(Rectangle())
             }
             .buttonStyle(.plain)
             .accessibilityAddTraits(selected ? .isSelected : [])

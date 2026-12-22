@@ -4,6 +4,54 @@ import Testing
 
 @MainActor
 struct PasterTests {
+    @Test func setupOnlyRecordsForALiveTrialAndDoesNotCaptureAnExternalTarget() {
+        let trial = DictationTrial()
+        var reads = 0
+        func route(_ step: Int?, _ sample: DictationTrial?) -> DictationDestination? {
+            DictationDestination(step: step, trial: sample) { reads += 1; return nil }
+        }
+        for step in [0, 1, 2] { #expect(route(step, nil) == nil) }
+        #expect(route(1, trial) == nil)
+        #expect(route(nil, trial) == nil)
+        guard case .trial(let saved) = route(2, trial) else { Issue.record("Missing trial"); return }
+        #expect(saved === trial)
+        #expect(reads == 0)
+        guard case .input(nil) = route(nil, nil) else { Issue.record("Missing manual paste"); return }
+        #expect(reads == 1)
+    }
+
+    @Test func focusChangeOrMissingTargetOnlyCopies() {
+        let board = NSPasteboard.withUniqueName()
+        defer { board.releaseGlobally() }
+        let paster = Paster(pasteboard: board)
+        let source = Paster.Target(process: 1, element: AXUIElementCreateApplication(1))
+        let other = Paster.Target(process: 2, element: AXUIElementCreateApplication(2))
+        var sent: [pid_t] = []
+        let field = Paster.Target(process: 1, element: AXUIElementCreateApplication(3))
+        for target in [other, field, nil] {
+            #expect(paster.deliver("text", to: source, current: { target }, sendPaste: { sent.append($0) }) == .copied)
+        }
+        var sequence = [source, other]
+        #expect(paster.deliver("changed", to: source, current: { sequence.removeFirst() }, sendPaste: { sent.append($0) }) == .copied)
+        #expect(paster.deliver("manual", to: nil, current: { nil }, sendPaste: { sent.append($0) }) == .copied)
+        #expect(board.string(forType: .string) == "manual")
+        #expect(sent.isEmpty)
+        #expect(paster.deliver("ok", to: source, current: { source }, sendPaste: { sent.append($0) }) == .sent)
+        #expect(sent == [source.process])
+    }
+
+    @Test func discardingOnlyRemovesTheCurrentRecording() throws {
+        let first = Recorder(), second = Recorder()
+        let a = first.stop(), b = second.stop()
+        defer { first.discard(); second.discard() }
+        #expect(a != b)
+        try Data("a".utf8).write(to: a)
+        try Data("b".utf8).write(to: b)
+        first.discard()
+        #expect(!FileManager.default.fileExists(atPath: a.path))
+        #expect(try Data(contentsOf: b) == Data("b".utf8))
+    }
+
     private final class UnreadableCopy: NSObject, NSPasteboardItemDataProvider {
         func pasteboard(_ pasteboard: NSPasteboard?, item: NSPasteboardItem, provideDataForType type: NSPasteboard.PasteboardType) {
             Issue.record("Dictation requested the previous clipboard contents")

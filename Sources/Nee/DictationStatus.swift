@@ -47,7 +47,7 @@ struct DictationStatus {
         }
         switch microphone {
         case .notDetermined:
-            return Summary(title: "Microphone access needed", detail: "Choose Allow… in Status.")
+            return Summary(title: "Microphone access needed", detail: "Choose Allow… in Dictation.")
         case .restricted:
             return Summary(title: "Microphone restricted", detail: "This Mac restricts microphone access.")
         case .denied:

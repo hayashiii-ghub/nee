@@ -52,7 +52,7 @@ private struct NeeWordmark: View {
     var body: some View {
         HStack(spacing: 0.7) {
             image.renderingMode(.template)
-                .resizable().scaledToFit()
+                .resizable().interpolation(.high).scaledToFit()
                 .frame(width: 45, height: 30)
             Circle()
                 .fill(Color(red: 0.83, green: 0.42, blue: 0.47))
@@ -79,18 +79,21 @@ struct DashboardPanel: View {
     let onClose: () -> Void
 
     enum Details: String, CaseIterable {
-        case status = "Status"
-        case shortcut = "Shortcuts"
-        case customize = "Customize"
+        case customize = "Pill & voice"
         case dictionary = "Dictionary"
-        case agents = "AI Tools"
-        case about = "About nee."
+        case status = "Dictation"
+        case shortcut = "Shortcuts"
+        case agents = "Integrations"
+        case general = "General"
+        case about = "Version"
     }
 
+    @State private var readOnly = false
+    private let accent = SettingsStyle.adaptive(light: 0xA95660, dark: 0xF298A6)
     private let microphoneSettingsURL =
         URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Microphone")!
 
-    private static let image = Bundle.main.url(forResource: "nee-wordmark", withExtension: "svg")
+    private static let image = SettingsStyle.resources.url(forResource: "nee-wordmark", withExtension: "svg")
         .flatMap { NSImage(contentsOf: $0) }
 
     @ViewBuilder private var wordmark: some View {
@@ -102,40 +105,51 @@ struct DashboardPanel: View {
     }
 
     var body: some View {
+        if let step = navigation.setupStep {
+            NeeFirstRun(step: step, status: status, model: model, download: dictationDownload,
+                        reader: reader, shortcut: shortcut.binding, readingShortcut: readingShortcut.binding,
+                        readOnly: $readOnly, changeStep: { navigation.setupStep = $0 }, accent: accent) { wordmark }
+        } else {
+            settings
+        }
+    }
+
+    private var settings: some View {
         SettingsWorkspace(
-            appName: NeeApplication.displayName, helpURL: NeeApplication.helpURL, pages: Details.allCases,
-            selected: $navigation.page,
-            accent: SettingsStyle.adaptive(light: 0xA95660, dark: 0xF298A6), onClose: onClose
+            appName: NeeApplication.displayName,
+            sections: [[.customize, .dictionary, .status], [.shortcut, .agents], [.general, .about]],
+            selected: $navigation.page, accent: accent, onClose: onClose
         ) {
             wordmark
         } basics: {
-            PreferenceGroup {
-                PreferenceSwitch(menuBar: $menuBar.isVisible, hiddenHint: "Right-click the pill to open Settings.")
-                LoginPreference()
-            }
+            EmptyView()
         } value: { page in
             switch page {
+            case .general: EmptyView()
             case .status:
-                if status.phase == .idle && (status.engine == .modelMissing || status.microphone == .notDetermined) {
+                if let percent = dictationDownload.percent {
+                    Text(dictationDownload.waiting ? "Waiting…" : "\(percent)%").monospacedDigit()
+                } else if status.phase == .idle && status.canDictate {
+                    Text("Ready")
+                } else if status.phase == .idle && (status.engine == .modelMissing || status.microphone == .notDetermined) {
                     Text("Set Up").foregroundStyle(.tint)
                 } else {
                     Text(status.summary.title)
                 }
             case .shortcut: shortcutSummary
             case .customize:
-                Text(reader.voiceName)
-                pillPreview
+                HStack(spacing: 5) { pillPreview; Text(reader.voiceName) }.frame(minHeight: 50)
             case .dictionary:
                 let count = dictionary.customTerms.count
-                Text(count == 1 ? "1 custom word" : "\(count) custom words")
-            case .agents: Text(tools.summary)
+                Text(count == 1 ? "1 word" : "\(count) words")
+            case .agents: Text(tools.summary).foregroundStyle(tools.summary == "Set Up" ? accent : .secondary)
             case .about: AboutVersion(updates: updates)
             }
         } actions: { page in
             if page == .agents {
                 Button(action: tools.refresh) { Image(systemName: "arrow.clockwise") }
                     .disabled(tools.busy)
-                    .accessibilityLabel("Check AI Tools").help("Check AI Tools")
+                    .accessibilityLabel("Check integrations").help("Check integrations")
             }
         } detail: { page in
             switch page {
@@ -144,15 +158,16 @@ struct DashboardPanel: View {
                 shortcutSettings(shortcut, detail: "Hold to talk, or tap to start and stop.")
                 shortcutSettings(readingShortcut, detail: "Press again to stop reading.")
             case .customize:
-                PillColorSettings()
+                PillColorSettings(reader: reader, dictating: status.phase == .recording || status.phase == .transcribing)
                 ReadingSettings(reader: reader, shortcut: readingShortcut.binding, status: status)
             case .dictionary: DictionarySettings(dictionary: dictionary)
             case .agents: AgentToolsView(tools: tools).onAppear { tools.refresh() }
+            case .general:
+                GeneralSettings(appName: NeeApplication.displayName, helpURL: NeeApplication.helpURL, menuVisible: $menuBar.isVisible,
+                                hiddenHint: "Right-click the pill to open Settings.", isBusy: tools.busy)
             case .about:
-                AppAbout(updates: updates, helpURL: NeeApplication.helpURL,
-                         releasesURL: URL(string: "https://github.com/hayashiii-ghub/nee/releases")!) {
-                    wordmark
-                }
+                AppVersion(appName: NeeApplication.displayName, updates: updates,
+                           releasesURL: URL(string: "https://github.com/hayashiii-ghub/nee/releases")!)
             }
         }
         .onAppear { tools.refresh() }
@@ -185,11 +200,10 @@ struct DashboardPanel: View {
     }
 
     @ViewBuilder private var statusSection: some View {
-        if status.phase == .idle {
-            SetupIntro(title: status.canDictate ? "Ready to dictate" : "Dictate on this Mac",
-                       detail: setupDetail)
-        } else {
+        if status.phase != .idle {
             PreferenceRow(status.summary.title, detail: status.summary.detail) { pillPreview }
+        } else if !status.canDictate {
+            SetupIntro(title: "Dictate on this Mac", detail: setupDetail)
         }
         PreferenceGroup {
             ModelDownloadRow(download: dictationDownload, status: status)
@@ -203,8 +217,10 @@ struct DashboardPanel: View {
             }
         }
         .buttonStyle(.link)
-        PreferenceGroup("Optional") {
-            PreferenceRow("Accessibility", detail: "Paste and read selections.", compact: true) {
+        PreferenceGroup {
+            PreferenceRow("Accessibility", detail: status.canPaste
+                          ? "Pastes automatically."
+                          : "Copies to clipboard. Allow access to paste and read selections.") {
                 if status.canPaste {
                     Text("Allowed").foregroundStyle(.secondary)
                 } else {
@@ -212,33 +228,16 @@ struct DashboardPanel: View {
                 }
             }
         }
-        if status.phase == .idle {
-            if let statusNote, status.canDictate { SettingsNote(statusNote) }
-            Spacer(minLength: 0)
-            if status.canDictate {
-                SetupFooter(dismiss: { navigation.page = nil })
-            } else {
-                HStack {
-                    Spacer()
-                    Button(dictationDownload.percent == nil ? "Not Now" : "Hide") {
-                        navigation.page = nil
-                    }.buttonStyle(SettingsActionButton())
-                }
-                .padding(.horizontal, 6)
-            }
-        }
+        if status.phase == .idle, let statusNote, status.canDictate { SettingsNote(statusNote) }
     }
 
     private var setupDetail: String {
-        if status.canDictate {
-            return "Hold \(shortcut.binding.displayString) to talk, or tap to start and stop."
-        }
         if status.engine == .modelMissing {
             if dictationDownload.waiting {
                 return "Your download will resume automatically when the connection returns."
             }
             if dictationDownload.savedPercent != nil {
-                return "Resume your download, or cancel to choose a different model."
+                return "Cancel to choose a different model."
             }
             if dictationDownload.percent != nil {
                 return "You can close Settings. The download will continue while nee. is running."

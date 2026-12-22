@@ -56,11 +56,7 @@ if [[ ! -x "$ENGINE_DIR/crispasr" || ! -f "$ENGINE_DIR/libc2pa_c.dylib" ]]; then
 fi
 
 cd "$ROOT_DIR"
-# A release must use the reviewed voices even when a local audition directory is set.
 reader="$ROOT_DIR/Assets/Chibi"
-if [[ "$MODE" != "package" && -n "${NEE_CHIBI_DIR:-}" ]]; then
-  reader="$NEE_CHIBI_DIR"
-fi
 verify_reader() (
   cd "$1"
   shasum -a 256 -c <<'CHECKSUMS'
