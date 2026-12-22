@@ -38,6 +38,29 @@ struct AgentToolsTests {
         try body(AgentToolsFixture(in: root))
     }
 
+    @MainActor @Test func integrationStatesFollowOnlyTheChosenTool() async throws {
+        let root = URL.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? files.removeItem(at: root) }
+        let sample = try AgentToolsFixture(in: root)
+        let controller = AgentToolsController(installer: sample.installer)
+        #expect(controller.state(for: .codex) == .checking)
+        await controller.change(.setup, for: .codex)
+        #expect(controller.state(for: .codex) == .connected)
+        #expect(controller.state(for: .claude) == .connect)
+        try (Data(contentsOf: sample.source) + Data("\nUpdate".utf8)).write(to: sample.source)
+        await controller.change(.setup, for: .claude)
+        #expect(controller.state(for: .codex) == .update)
+        let folder = sample.installer.folder(.codex)
+        try Data("edited".utf8).write(to: folder.appendingPathComponent("SKILL.md"))
+        await controller.change(.disconnect, for: .claude)
+        #expect(controller.state(for: .claude) == .connect && !controller.busy)
+        guard case .review(_, let url) = controller.state(for: .codex) else {
+            Issue.record("Expected an edited skill to require review")
+            return
+        }
+        #expect(url == folder)
+    }
+
     @Test func independentClientsAndReversibleChanges() throws {
         try fixture { sample in
             let tools = sample.installer

@@ -277,7 +277,7 @@ struct SettingsWindowTests {
                 reader.voiceID = ""
             }
             if navigation.page == .agents {
-                #expect(tools.summary == "Set Up")
+                #expect(tools.summary == "Connect")
                 try render("ai-tools")
                 for client in AgentClient.allCases { await tools.change(.setup, for: client) }
                 try await settle()

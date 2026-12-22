@@ -44,20 +44,20 @@ struct ReadingSettings: View {
                         }
                         Button(action: reader.stop) { Label("Stop", systemImage: "stop.fill") }
                     }
-                    .buttonStyle(.link)
+                    .buttonStyle(SettingsLinkStyle())
                 }
             }
         } else if reader.chibiVoices.isEmpty {
             PreferenceGroup {
                 PreferenceRow("Try this voice") {
                     Button { reader.preview() } label: { Label("Preview", systemImage: "play.fill") }
-                        .buttonStyle(.link).disabled(dictating)
+                        .buttonStyle(SettingsLinkStyle()).disabled(dictating)
                 }
             }
         }
         if !status.canPaste {
             PreferenceRow("Read selected text", detail: "Allow Accessibility to use \(shortcut.displayString).") {
-                Button("Open Settings…", action: Paster.openPermissionSettings).buttonStyle(.link)
+                Button("Open Settings…", action: Paster.openPermissionSettings).buttonStyle(SettingsLinkStyle())
             }
         }
     }
@@ -66,20 +66,10 @@ struct ReadingSettings: View {
         let selected = reader.chibiVoice == voice
         let playing = reader.previewVoice == voice
         let action = playing ? "Stop preview" : "Preview \(voice.label)"
-        return HStack(spacing: 6) {
-            Button {
+        return HStack(spacing: 0) {
+            SettingsOption(title: voice.label, selected: selected) {
                 reader.voiceID = voice.id
-            } label: {
-                HStack(spacing: 9) {
-                    Image(systemName: "checkmark").font(.system(size: 12, weight: .bold))
-                        .foregroundStyle(.tint).opacity(selected ? 1 : 0).accessibilityHidden(true)
-                    Text(voice.label).fontWeight(selected ? .semibold : .medium)
-                    Spacer(minLength: 0)
-                }
-                .frame(minHeight: 36).contentShape(Rectangle())
             }
-            .buttonStyle(.plain)
-            .accessibilityAddTraits(selected ? .isSelected : [])
             Button {
                 if playing { reader.stop() } else { reader.preview(voice) }
             } label: {
@@ -89,7 +79,7 @@ struct ReadingSettings: View {
             .accessibilityLabel(action).help(action)
             .disabled(dictating)
         }
-        .padding(.leading, 13).padding(.trailing, 9)
+        .padding(.trailing, 9)
     }
 
     private func slider(_ title: String, value: Binding<Float>, range: ClosedRange<Float>, display: String) -> some View {

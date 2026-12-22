@@ -41,6 +41,7 @@ final class NeeApplication: NSObject, NSApplicationDelegate {
     private var pendingSelection: Task<Void, Never>?
     private let pill = Pill()
     private let updates = AppUpdateController()
+    private let tools = AgentToolsController()
     private let navigation = SettingsNavigation<DashboardPanel.Details>()
     private let menuBar = MenuBarPreference()
     private lazy var statusMenu = StatusMenu(appName: Self.displayName, helpURL: Self.helpURL) { [weak self] in
@@ -59,7 +60,7 @@ final class NeeApplication: NSObject, NSApplicationDelegate {
     ) { [unowned self] close in
         DashboardView(model: pill.model, engine: engine, shortcut: shortcut, readingShortcut: readingShortcut,
                       reader: reader, dictationDownload: dictationDownload, menuBar: menuBar,
-                      updates: updates, navigation: navigation, onClose: close)
+                      updates: updates, tools: tools, navigation: navigation, onClose: close)
     }
     private lazy var shortcut = AppShortcut(.dictate,
         onDown: { [weak self] in self?.press() },
@@ -132,6 +133,10 @@ final class NeeApplication: NSObject, NSApplicationDelegate {
         if !LaunchAtLogin.wasLaunchedAtLogin, navigation.showSetupOnce(needed: needsSetup) {
             openDashboard()
         }
+    }
+
+    func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
+        tools.workingClient != nil ? .terminateCancel : .terminateNow
     }
 
     func applicationWillTerminate(_ notification: Notification) {

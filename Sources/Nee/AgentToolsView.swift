@@ -4,7 +4,9 @@ import SwiftUI
 @MainActor
 final class AgentToolsController: ObservableObject {
     @Published private(set) var states: [AgentClient: AgentTools.Status] = [:]
-    @Published private(set) var busy = false
+    @Published private(set) var checking = false
+    @Published private(set) var workingClient: AgentClient?
+    var busy: Bool { checking || workingClient != nil }
     @Published private(set) var message: String?
     @Published private(set) var failed = false
     let installer: AgentTools
@@ -19,22 +21,37 @@ final class AgentToolsController: ObservableObject {
     }
 
     var summary: String {
-        if states.isEmpty { return "Checking…" }
+        if workingClient != nil { return "Working…" }
+        if checking || states.isEmpty { return "Checking…" }
         if failed || states.values.contains(.unavailable) || states.values.contains(.conflict) {
             return "Needs attention"
         }
         if states.values.contains(.outdated) { return "Update available" }
         let count = states.values.filter { $0 == .installed }.count
-        return count == 0 ? "Set Up" : "\(count) connected"
+        return count == 0 ? "Connect" : "\(count) connected"
+    }
+
+    func state(for client: AgentClient) -> IntegrationState {
+        if workingClient == client { return .working }
+        switch states[client] {
+        case .missing: return .connect
+        case .installed: return .connected
+        case .outdated: return .update
+        case .conflict:
+            return .review("Check for an edited skill or a linked folder. Existing files are preserved.", installer.folder(client))
+        case .unavailable: return .unavailable
+        case nil: return .checking
+        }
     }
 
     func refresh() {
         guard !busy else { return }
-        busy = true
+        checking = true
+        message = nil
+        failed = false
         Task {
             await load()
-            if failed { failed = false; message = nil }
-            busy = false
+            checking = false
         }
     }
 
@@ -47,8 +64,10 @@ final class AgentToolsController: ObservableObject {
 
     func change(_ action: AgentTools.Action, for client: AgentClient) async {
         guard !busy else { return }
-        busy = true
-        defer { busy = false }
+        workingClient = client
+        message = nil
+        failed = false
+        defer { workingClient = nil }
         let installer = installer
         let result = await Task.detached(priority: .userInitiated) {
             try? installer.perform(action, for: client)
@@ -58,91 +77,36 @@ final class AgentToolsController: ObservableObject {
         if failed {
             message = "Couldn’t change \(client.title). Check the skill folder and try again."
         } else if action == .disconnect {
-            message = "Removed the skill for \(client.title). Start a new chat for the change to take effect."
+            message = "Disconnected \(client.title). Start a new session."
         } else {
-            message = "Start a new chat in \(client.title) and ask “Use nee for reports in this chat.”"
+            message = "Connected \(client.title). Start a new chat and ask “Use nee for reports in this chat.”"
         }
     }
 }
 
 struct AgentToolsView: View {
     @ObservedObject var tools: AgentToolsController
-    @State private var removing: AgentClient?
 
     var body: some View {
         SetupIntro(title: "Spoken reports", detail: "New chats start with speech off.")
         PreferenceGroup {
             ForEach(AgentClient.allCases) { client in
-                row(client)
-            }
-        }
-        .confirmationDialog("Disconnect \(removing?.title ?? "AI tool")?",
-                            isPresented: Binding(get: { removing != nil },
-                                                 set: { if !$0 { removing = nil } }),
-                            titleVisibility: .visible) {
-            if let client = removing {
-                Button("Disconnect", role: .destructive) {
-                    Task { await tools.change(.disconnect, for: client) }
+                let status = tools.states[client]
+                let removable = status == .installed || status == .outdated
+                IntegrationRow(name: client.title, state: tools.state(for: client),
+                               connect: { Task { await tools.change(.setup, for: client) } },
+                               disconnect: removable ? { Task { await tools.change(.disconnect, for: client) } } : nil,
+                               removalMessage: "Remove the nee-speak skill for this tool. Other settings stay the same.") {
+                    mark(client)
                 }
             }
-            Button("Cancel", role: .cancel) { removing = nil }
-        } message: {
-            Text("Remove the nee-speak skill for this tool. Other settings stay the same.")
         }
+        .disabled(tools.busy)
         if let message = tools.message {
             SettingsNote(message, isWarning: tools.failed)
         } else if tools.states.values.contains(.installed) {
             SettingsNote("In a new chat, try “Use nee for reports in this chat.”")
         }
-    }
-
-    private func row(_ client: AgentClient) -> some View {
-        let status = tools.states[client]
-        return VStack(alignment: .leading, spacing: 3) {
-            HStack(spacing: 8) {
-                mark(client).frame(width: 24, height: 24).accessibilityHidden(true)
-                Text(client.title)
-                Spacer(minLength: 0)
-                switch status {
-                case .missing, .outdated:
-                    let label = status == .outdated ? "Update" : "Set Up"
-                    Button(label) {
-                        Task { await tools.change(.setup, for: client) }
-                    }
-                    .buttonStyle(SettingsActionButton())
-                    .accessibilityLabel("\(label) \(client.title)")
-                case .installed:
-                    ConnectedLabel()
-                case .conflict:
-                    Button("Review…") { showFolder(client) }.buttonStyle(.link)
-                case .unavailable:
-                    Text("Unavailable").font(SettingsStyle.note).foregroundStyle(.secondary)
-                case nil:
-                    ProgressView().controlSize(.small)
-                }
-                if status == .installed || status == .outdated {
-                    IntegrationMenu(name: client.title) {
-                        Button("Show in Finder") { showFolder(client) }
-                        Button("Disconnect…", role: .destructive) { removing = client }
-                    }
-                } else if tools.states.values.contains(where: { $0 == .installed || $0 == .outdated }) {
-                    Color.clear.frame(width: 24, height: 1)
-                }
-            }
-            .frame(minHeight: 34)
-            if status == .conflict {
-                Text("Check for an edited skill or a linked folder. Existing files are preserved.")
-                    .font(SettingsStyle.note).foregroundStyle(.orange)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-        }
-        .padding(.horizontal, 12).padding(.vertical, 6)
-        .disabled(tools.busy)
-        .accessibilityElement(children: .contain)
-    }
-
-    private func showFolder(_ client: AgentClient) {
-        NSWorkspace.shared.activateFileViewerSelecting([tools.installer.folder(client)])
     }
 
     @ViewBuilder private func mark(_ client: AgentClient) -> some View {

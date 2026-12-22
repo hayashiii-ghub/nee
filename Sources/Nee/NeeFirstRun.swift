@@ -86,7 +86,7 @@ struct NeeFirstRun<Mark: View>: View {
         } else {
             PreferenceGroup {
                 ForEach(ModelAsset.choices, id: \.self) { choice in
-                    SetupOption(title: choice.name, subtitle: choice.size + (choice == .nano ? " · Faster" : " · More accurate"),
+                    SettingsOption(title: choice.name, subtitle: choice.size + (choice == .nano ? " · Faster" : " · More accurate"),
                                 recommended: choice == .nano, selected: download.model == choice) {
                         download.model = choice
                     }
@@ -97,7 +97,7 @@ struct NeeFirstRun<Mark: View>: View {
             readOnly = true
             changeStep(1)
         } label: { Label("Read aloud only", systemImage: "speaker.wave.2") }
-            .buttonStyle(.link)
+            .buttonStyle(SettingsLinkStyle())
             .disabled(trialBusy)
     }
 
@@ -128,7 +128,7 @@ struct NeeFirstRun<Mark: View>: View {
                 else { Button("Open Settings…", action: Paster.openPermissionSettings) }
             }
         }
-        .buttonStyle(.link)
+        .buttonStyle(SettingsLinkStyle())
         if !readOnly {
             progress
             if !status.canPaste { Text("You can paste copied text with ⌘V.").font(SettingsStyle.note).foregroundStyle(.secondary) }
@@ -152,7 +152,7 @@ struct NeeFirstRun<Mark: View>: View {
                     Text(trialBusy ? status.summary.title : trial.result ?? model.statusNote ?? "Sample dictation")
                         .lineLimit(4).settingsCell()
                 }
-                Button(status.phase == .recording ? "Stop" : trial.result == nil ? "Try dictation" : "Try again",
+                Button(status.phase == .recording ? "Stop" : trial.result == nil ? "Try dictation" : "Retry",
                        action: model.tryDictation)
                     .buttonStyle(SettingsActionButton()).disabled(status.phase == .transcribing)
             } else if !downloading && download.error == nil {

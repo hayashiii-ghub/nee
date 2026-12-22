@@ -187,7 +187,7 @@ struct ModelDownloadRow: View {
                     }
                     Spacer(minLength: 4)
                     if !download.switching {
-                        Button("Cancel", action: download.cancel).buttonStyle(.link)
+                        Button("Cancel", action: download.cancel).buttonStyle(SettingsLinkStyle())
                     }
                 }
                 if !download.switching && !download.waitingForIdle {
@@ -195,7 +195,7 @@ struct ModelDownloadRow: View {
                         ProgressView(value: Double(percent), total: 100).accessibilityLabel(title)
                         if showsStartAction && download.savedPercent != nil {
                             Button("Resume", action: download.start)
-                                .buttonStyle(SettingsActionButton(primary: true))
+                                .buttonStyle(SettingsActionButton())
                         }
                     }
                 }
@@ -217,7 +217,7 @@ struct ModelDownloadRow: View {
                     Spacer(minLength: 4)
                     if showsStartAction {
                         Button(download.error != nil ? "Retry" : download.hasFile(download.model) ? "Use" : "Download",
-                               action: download.start).buttonStyle(SettingsActionButton(primary: true))
+                               action: download.start).buttonStyle(SettingsActionButton())
                     }
                 }
                 Picker("Speech model", selection: $download.model) {
@@ -230,7 +230,7 @@ struct ModelDownloadRow: View {
             if let error = download.error {
                 Text(error).font(SettingsStyle.note).foregroundStyle(.orange)
                     .fixedSize(horizontal: false, vertical: true)
-                Link("Setup Guide", destination: NeeApplication.helpURL).font(SettingsStyle.note)
+                Link("Setup Guide ↗", destination: NeeApplication.helpURL).buttonStyle(SettingsLinkStyle())
             }
         }
         .padding(.horizontal, 13).padding(.vertical, 9)
