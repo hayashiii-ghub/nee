@@ -171,7 +171,7 @@ struct AgentTools: Sendable {
             print(state.rawValue)
             return state == .unavailable || state == .conflict ? 1 : 0
         } catch {
-            FileHandle.standardError.write(Data("Could not change \(client.title). Check AI Tools in nee.\n".utf8))
+            FileHandle.standardError.write(Data("Could not change \(client.title). Check Integrations in nee.\n".utf8))
             return 1
         }
     }

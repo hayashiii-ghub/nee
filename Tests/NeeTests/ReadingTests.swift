@@ -127,10 +127,11 @@ struct ReadingTests {
         let suite = "nee.test.\(UUID().uuidString)"
         let defaults = try #require(UserDefaults(suiteName: suite))
         defer { defaults.removePersistentDomain(forName: suite) }
-        defaults.set(try JSONEncoder().encode(ShortcutBinding.previousStandard), forKey: "dictationShortcut.v2")
+        let custom = ShortcutBinding(keyCode: UInt32(kVK_ANSI_V), modifiers: UInt32(optionKey))
+        defaults.set(try JSONEncoder().encode(custom), forKey: "dictationShortcut.v2")
         let input = AppShortcut(.dictate, defaults: defaults, onDown: {})
         let read = AppShortcut(.readSelection, defaults: defaults, onDown: {})
-        #expect(input.binding == .previousStandard)
+        #expect(input.binding == custom)
         #expect(read.binding.keyCode == kVK_ANSI_N)
         #expect(read.binding.modifiers == UInt32(optionKey | shiftKey))
         #expect(read.binding.validationMessage == nil)
@@ -268,12 +269,12 @@ struct ReadingTests {
         let suite = "nee.test.\(UUID())"
         let defaults = try #require(UserDefaults(suiteName: suite))
         defer { defaults.removePersistentDomain(forName: suite) }
-        let old = ["nee": "ねえ", "山田": "ヤマダ", "山田町": "ヤマダチョウ", "a.b": "nee", "⌘S": "保存"]
-        defaults.set(old, forKey: "readingPronunciations")
+        let readings = ["nee": "ねえ", "山田": "ヤマダ", "山田町": "ヤマダチョウ", "a.b": "nee", "⌘S": "保存"]
+        defaults.set(readings.mapValues { ["reading": $0, "usage": "readAloud"] }, forKey: "speechDictionary")
         let dictionary = SpeechDictionary(defaults: defaults, builtIns: Pronunciations.voiceNames)
         #expect(dictionary.words.values.allSatisfy { $0.usage == .readAloud })
         #expect(dictionary.dictation.apply(to: "ねえ、やまだ") == "ねえ、やまだ")
-        #expect(defaults.dictionary(forKey: "readingPronunciations") as? [String: String] == old)
+        #expect(dictionary.readings["山田"] == "ヤマダ")
         #expect(dictionary.save(term: "音羽", word: .init(reading: "おとわ", usage: .both)))
         let reopened = SpeechDictionary(defaults: defaults, builtIns: Pronunciations.voiceNames)
         #expect(reopened.words == dictionary.words)
@@ -498,7 +499,7 @@ struct ReadingTests {
         let suite = "nee.test.\(UUID().uuidString)"
         let defaults = try #require(UserDefaults(suiteName: suite))
         defer { defaults.removePersistentDomain(forName: suite) }
-        for id in ["irodori.bright", ChibiVoice.bright.id] {
+        for id in ["unknown.voice", ChibiVoice.bright.id] {
             defaults.set(id, forKey: "readingVoice")
             let reader = ReadAloud(defaults: defaults, chibiFolder: nil)
             reader.refreshVoices()
@@ -581,7 +582,7 @@ struct ReadingTests {
         #expect(reader.voices.isEmpty)
         try #require(reader.chibiVoices == [.bright, .mio, .yamato])
         #expect(reader.voiceName == "nee")
-        for id in ["irodori.bright", "irodori.male", "com.apple.voice.example", "chibi.bright"] {
+        for id in ["unknown.voice", "com.apple.voice.example", ChibiVoice.bright.id] {
             defaults.set(id, forKey: "readingVoice")
             let restored = ReadAloud(defaults: defaults, chibiFolder: folder)
             #expect(restored.selectedVoiceID == "chibi.bright")

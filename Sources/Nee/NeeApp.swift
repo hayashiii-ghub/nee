@@ -52,6 +52,7 @@ final class NeeApplication: NSObject, NSApplicationDelegate {
     private lazy var dashboard = PanelController(
         title: Self.displayName,
         onClose: { [unowned self] in
+            navigation.setupStep = nil
             navigation.page = nil
             updates.clearResult()
         }
@@ -98,6 +99,10 @@ final class NeeApplication: NSObject, NSApplicationDelegate {
                 self?.updateMenuBar(visible: visible, phase: phase)
             }
 
+        pill.model.tryDictation = { [weak self] in
+            self?.handle(.keyDown)
+            self?.handle(.keyUp(heldFor: 0))
+        }
         pill.onPress = { [weak self] in self?.press() }
         pill.onRelease = { [weak self] in self?.release() }
         pill.show(.idle)
@@ -122,14 +127,16 @@ final class NeeApplication: NSObject, NSApplicationDelegate {
         reader.onFailure = { [weak self] in self?.pill.show(.idle, note: $0) }
         readingPort = ReadingCommand.listen { [weak self] in self?.handleReading($0) ?? "busy" }
         let hasModel = engine.prepare()
-        if !hasModel { pill.show(.idle, note: "Open Status to set up dictation") }
+        if !hasModel { pill.show(.idle, note: "Open Dictation to set up dictation") }
         let needsSetup = !hasModel || AVCaptureDevice.authorizationStatus(for: .audio) != .authorized
-        if !LaunchAtLogin.wasLaunchedAtLogin, navigation.showSetupOnce(.status, needed: needsSetup) {
+        if !LaunchAtLogin.wasLaunchedAtLogin, navigation.showSetupOnce(needed: needsSetup) {
             openDashboard()
         }
     }
 
     func applicationWillTerminate(_ notification: Notification) {
+        levelTimer?.invalidate()
+        recorder.discard()
         pendingSelection?.cancel()
         if let readingPort { CFMessagePortInvalidate(readingPort) }
         dictationDownload.stopForQuit()
@@ -260,11 +267,20 @@ final class NeeApplication: NSObject, NSApplicationDelegate {
         case .stopAndTranscribe:
             stopAndTranscribe()
         case nil:
-            break
+            if dictation.state == .idle { destination = nil }
         }
     }
 
+    private var destination: DictationDestination?
+
     private func startRecording() {
+        // A trial must never paste into another app, even if setup closes during transcription.
+        guard let destination = DictationDestination(step: navigation.setupStep, trial: pill.model.trial) else {
+            handle(.finished)
+            return
+        }
+        self.destination = destination
+        if case .trial(let trial) = destination { trial.result = nil }
         pendingSelection?.cancel()
         guard !dictationDownload.switching else {
             pill.show(.idle, note: "Switching speech model…")
@@ -274,19 +290,20 @@ final class NeeApplication: NSObject, NSApplicationDelegate {
         reader.stop()
         // Without access the recorder still runs but captures silence, which would look like nothing was heard.
         guard AVCaptureDevice.authorizationStatus(for: .audio) == .authorized else {
-            pill.show(.idle, note: "Open Status to allow microphone access")
+            pill.show(.idle, note: "Open Dictation to allow microphone access")
             handle(.finished)
             return
         }
         // The engine may have died, or the model arrived after launch. It loads while the person talks.
         guard engine.beginDictation() else {
-            pill.show(.idle, note: "Open Status to set up dictation")
+            pill.show(.idle, note: "Open Dictation to set up dictation")
             handle(.finished)
             return
         }
         do {
             try recorder.start()
         } catch {
+            recorder.discard()
             engine.scheduleIdleStop()
             pill.show(.idle, note: "Couldn’t start recording")
             handle(.finished)
@@ -312,19 +329,24 @@ final class NeeApplication: NSObject, NSApplicationDelegate {
             return
         }
         pill.show(.transcribing)
-        Task {
+        Task { [destination] in
             // What was said should not stay on disk after it has been turned into text.
             defer { try? FileManager.default.removeItem(at: recording) }
             do {
                 let text = try await transcriber.transcribe(recording, replacements: reader.dictionary.dictation)
                 if text.isEmpty {
                     pill.show(.idle, note: "Didn’t catch that")
-                } else {
-                    switch paster.paste(text) {
+                } else if case .trial(let trial) = destination {
+                    trial.result = text
+                    pill.show(.idle)
+                } else if case .input(let pasteTarget) = destination {
+                    switch paster.deliver(text, to: pasteTarget) {
                     case .sent: pill.show(.idle)
                     case .copied: pill.show(.idle, note: "Copied. Press ⌘V to paste")
                     case .failed: pill.show(.idle, note: "Couldn’t copy the text")
                     }
+                } else {
+                    pill.show(.idle)
                 }
             } catch {
                 pill.show(.idle, note: "Couldn’t transcribe")

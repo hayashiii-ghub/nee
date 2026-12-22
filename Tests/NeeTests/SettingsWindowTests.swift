@@ -132,7 +132,7 @@ struct SettingsWindowTests {
         let missing = DictationStatus(phase: .idle, engine: .modelMissing, microphone: .notDetermined, canPaste: false)
         let ready = DictationStatus(phase: .idle, engine: .ready, microphone: .authorized, canPaste: true)
         var status = missing
-        #expect(navigation.showSetupOnce(.status, needed: !missing.canDictate))
+        #expect(navigation.showSetupOnce(needed: !missing.canDictate))
         let controller = PanelController(title: title) { close in
             DashboardPanel(model: model, status: status, statusNote: nil, shortcut: shortcut,
                            readingShortcut: readingShortcut, reader: reader, dictionary: reader.dictionary,
@@ -163,15 +163,34 @@ struct SettingsWindowTests {
         }
         try await settle()
         let screen = try #require(window.screen).visibleFrame
-        #expect(window.frame.size == CGSize(width: 698, height: 400))
+        #expect(window.frame.size == CGSize(width: 342, height: 400))
         try render("first-setup")
-        #expect(download.model == .nano)
+        let trial = PillModel()
+        let readPanel = NSHostingView(rootView: NeeFirstRun(step: 1, status: missing, model: trial, download: download,
+            reader: reader, shortcut: shortcut.binding, readingShortcut: readingShortcut.binding,
+            readOnly: .constant(true), changeStep: { _ in }, accent: .pink) {
+                Text("nee.")
+            }.frame(width: 342, height: 400))
+        readPanel.frame = NSRect(x: 0, y: 0, width: 342, height: 400)
+        readPanel.layoutSubtreeIfNeeded()
+        let snapshot = try #require(readPanel.bitmapImageRepForCachingDisplay(in: readPanel.bounds))
+        readPanel.cacheDisplay(in: readPanel.bounds, to: snapshot)
+        try snapshot.representation(using: .png, properties: [:])?.write(to:
+            URL(fileURLWithPath: folder).appendingPathComponent("nee-read-only.png"))
+        #expect(download.model == .nano && download.percent == nil && trial.trial == nil)
         try await settle()
         try render("setup-nano")
         download.start()
         try await settle()
         #expect(download.percent == 50)
         try render("downloading")
+        for step in 1...2 {
+            navigation.setupStep = step
+            try await settle()
+            #expect(window.frame.width == 342 && download.percent == 50)
+            try render("first-setup-\(step)")
+        }
+        navigation.setupStep = 0
         download.stopForQuit()
         try await settle()
         #expect(download.savedPercent == 50)
@@ -198,11 +217,17 @@ struct SettingsWindowTests {
         try render("menu-hidden")
         #expect(window.frame == home)
         menu.isVisible = true
-        for (index, _) in DashboardPanel.Details.allCases.enumerated() {
+        for (index, page) in DashboardPanel.Details.allCases.enumerated() {
             try await press(kVK_DownArrow)
             #expect(window.frame.size == CGSize(width: 698, height: 400))
             #expect(window.frame.minX == home.minX)
             try render("detail-\(index)")
+            if page == .general || page == .about {
+                window.appearance = NSAppearance(named: .darkAqua)
+                try await settle()
+                try render("\(page.rawValue)-dark")
+                window.appearance = NSAppearance(named: .aqua)
+            }
             if navigation.page == .dictionary {
                 #expect(reader.dictionary.customTerms.isEmpty)
                 try render("dictionary-empty")
@@ -214,6 +239,16 @@ struct SettingsWindowTests {
                 try await settle()
                 try render("dictionary-dark")
                 window.appearance = NSAppearance(named: .aqua)
+            }
+            if page == .status {
+                status = DictationStatus(phase: .idle, engine: .ready, microphone: .authorized, canPaste: false)
+                controller.show()
+                try await settle()
+                #expect(navigation.page == .status && status.canDictate)
+                try render("dictation-copy-only")
+                status = ready
+                controller.show()
+                try await settle()
             }
             if navigation.page == .customize {
                 if !reader.chibiVoices.isEmpty {
@@ -246,7 +281,7 @@ struct SettingsWindowTests {
                 try render("ai-tools")
                 for client in AgentClient.allCases { await tools.change(.setup, for: client) }
                 try await settle()
-                #expect(tools.summary == "4 installed")
+                #expect(tools.summary == "4 connected")
                 #expect(!tools.failed)
                 try render("ai-tools-ready")
                 window.appearance = NSAppearance(named: .darkAqua)
@@ -254,7 +289,7 @@ struct SettingsWindowTests {
                 try render("ai-tools-dark")
                 window.appearance = NSAppearance(named: .aqua)
                 await tools.change(.disconnect, for: .grok)
-                #expect(tools.summary == "3 installed")
+                #expect(tools.summary == "3 connected")
                 try await settle()
                 try render("ai-tools-partial")
             }

@@ -155,6 +155,7 @@ final class ModelDownload: ObservableObject {
 struct ModelDownloadRow: View {
     @ObservedObject var download: ModelDownload
     let status: DictationStatus
+    var showsStartAction = true
 
     private var dictating: Bool { status.phase == .recording || status.phase == .transcribing }
 
@@ -192,7 +193,7 @@ struct ModelDownloadRow: View {
                 if !download.switching && !download.waitingForIdle {
                     HStack(spacing: 12) {
                         ProgressView(value: Double(percent), total: 100).accessibilityLabel(title)
-                        if download.savedPercent != nil {
+                        if showsStartAction && download.savedPercent != nil {
                             Button("Resume", action: download.start)
                                 .buttonStyle(SettingsActionButton(primary: true))
                         }
@@ -202,8 +203,10 @@ struct ModelDownloadRow: View {
                 HStack {
                     VStack(alignment: .leading, spacing: 3) {
                         Text("Speech model")
-                        Text(status.engine?.rawValue ?? "Checking…")
-                            .font(SettingsStyle.note).foregroundStyle(.secondary)
+                        if status.engine != .ready {
+                            Text(status.engine?.rawValue ?? "Checking…")
+                                .font(SettingsStyle.note).foregroundStyle(.secondary)
+                        }
                     }
                     Spacer(minLength: 6)
                     modelMenu(active).disabled(dictating)
@@ -212,8 +215,10 @@ struct ModelDownloadRow: View {
                 HStack {
                     Text(title)
                     Spacer(minLength: 4)
-                    Button(download.error != nil ? "Retry" : download.hasFile(download.model) ? "Use" : "Download",
-                           action: download.start).buttonStyle(SettingsActionButton(primary: true))
+                    if showsStartAction {
+                        Button(download.error != nil ? "Retry" : download.hasFile(download.model) ? "Use" : "Download",
+                               action: download.start).buttonStyle(SettingsActionButton(primary: true))
+                    }
                 }
                 Picker("Speech model", selection: $download.model) {
                     ForEach(ModelAsset.choices, id: \.self) { choice in

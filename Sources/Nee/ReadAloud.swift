@@ -6,7 +6,7 @@ import NaturalLanguage
 @MainActor
 enum SelectedText {
     enum Failure: String, Error {
-        case permission = "Allow Accessibility in Status to read selected text"
+        case permission = "Allow Accessibility in Dictation to read selected text"
         case empty = "Select some text first"
         case unavailable = "This app didn’t share the selection"
     }

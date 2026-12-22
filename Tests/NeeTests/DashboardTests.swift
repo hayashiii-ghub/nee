@@ -96,7 +96,7 @@ final class DashboardTests: XCTestCase {
     }
 
     @MainActor
-    func testShortcutUpgradesOnlyTheOldDefaultAndAllowsRebindingIt() throws {
+    func testShortcutUsesOnlyTheSelectedBinding() throws {
         let suite = "NeeShortcutTests.\(UUID().uuidString)"
         let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
         defer { defaults.removePersistentDomain(forName: suite) }
@@ -107,10 +107,8 @@ final class DashboardTests: XCTestCase {
         let optionV = ShortcutBinding(keyCode: UInt32(kVK_ANSI_V), modifiers: UInt32(optionKey))
         let custom = ShortcutBinding(keyCode: UInt32(kVK_Space), modifiers: UInt32(controlKey | cmdKey))
         XCTAssertEqual(load(), optionN)
-        defaults.set(try JSONEncoder().encode(custom), forKey: "dictationShortcut")
+        defaults.set(try JSONEncoder().encode(custom), forKey: "dictationShortcut.v2")
         XCTAssertEqual(load(), custom)
-        defaults.set(try JSONEncoder().encode(optionV), forKey: "dictationShortcut")
-        XCTAssertEqual(load(), optionN)
         defaults.set(try JSONEncoder().encode(optionV), forKey: "dictationShortcut.v2")
         XCTAssertEqual(load(), optionV)
     }

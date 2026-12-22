@@ -21,12 +21,8 @@ final class AppShortcut: ObservableObject {
         self.defaults = defaults
         self.onDown = onDown
         self.onUp = onUp
-        // An explicit choice of Option-V after the upgrade must survive the next launch.
-        let current = defaults.data(forKey: storageKey)
-        let previous = action == .dictate ? defaults.data(forKey: "dictationShortcut") : nil
-        if let data = current ?? previous,
+        if let data = defaults.data(forKey: storageKey),
            let saved = try? JSONDecoder().decode(ShortcutBinding.self, from: data),
-           current != nil || saved != .previousStandard,
            saved.validationMessage == nil {
             binding = saved
         } else {
