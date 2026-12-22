@@ -10,22 +10,13 @@ struct DictionarySettings: View {
 
     var body: some View {
         let terms = dictionary.customTerms
-        VStack(alignment: .leading, spacing: 8) {
-            HStack {
-                Text("My words").font(SettingsStyle.action).foregroundStyle(.secondary)
-                    .accessibilityAddTraits(.isHeader)
-                Spacer()
-                Button { editing = Selection(id: nil) } label: { Label("Add word", systemImage: "plus") }
-                    .buttonStyle(SettingsActionButton(primary: true))
-            }
-            .padding(.leading, 13).padding(.trailing, 8)
-            if !terms.isEmpty {
-                PreferenceGroup { wordRows(terms.sorted()) }
-            }
+        if !terms.isEmpty {
+            PreferenceGroup("My words") { wordRows(terms.sorted()) }
         }
-        .sheet(item: $editing) { selection in
-            PronunciationEditor(dictionary: dictionary, original: selection.id)
-        }
+        SettingsAddButton(title: "Add Word…") { editing = Selection(id: nil) }
+            .sheet(item: $editing) { selection in
+                PronunciationEditor(dictionary: dictionary, original: selection.id)
+            }
 
         if !dictionary.builtIns.isEmpty {
             PreferenceGroup("Built-in voice names") {
@@ -47,7 +38,7 @@ struct DictionarySettings: View {
                     }
                     .contentShape(Rectangle())
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(SettingsRowStyle())
                 .help("Edit \(term)")
             }
         }
@@ -79,7 +70,7 @@ struct PronunciationEditor: View {
         let conflict = dictionary.conflict(term: name, word: word, replacing: original)
 
         VStack(alignment: .leading, spacing: 16) {
-            Text(original == nil ? "Add word" : "Edit word").font(SettingsStyle.title)
+            Text(original == nil ? "Add Word" : "Edit Word").font(SettingsStyle.title)
             Grid(alignment: .leading, horizontalSpacing: 16, verticalSpacing: 12) {
                 GridRow {
                     Text("Word")
@@ -119,7 +110,7 @@ struct PronunciationEditor: View {
                         usage = .readAloud
                     }.disabled(reading == builtIn && usage == .readAloud)
                 } else if let original {
-                    Button("Remove", role: .destructive) { confirmRemoval = true }
+                    Button("Remove…") { confirmRemoval = true }
                         .confirmationDialog("Remove “\(original)”?", isPresented: $confirmRemoval, titleVisibility: .visible) {
                             Button("Remove", role: .destructive) {
                                 dictionary.remove(original)

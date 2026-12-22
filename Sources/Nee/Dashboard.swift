@@ -12,6 +12,7 @@ struct DashboardView: View {
     let dictationDownload: ModelDownload
     let menuBar: MenuBarPreference
     let updates: AppUpdateController
+    let tools: AgentToolsController
     let navigation: SettingsNavigation<DashboardPanel.Details>
     let onClose: () -> Void
 
@@ -19,7 +20,6 @@ struct DashboardView: View {
     @State private var statusNote: String?
     @State private var phase: PillPhase = .idle
     @State private var engineState: Engine.Readiness?
-    @StateObject private var tools = AgentToolsController()
 
     var body: some View {
         // Changing permissions in System Settings doesn't notify nee.
@@ -136,20 +136,20 @@ struct DashboardPanel: View {
                 } else {
                     Text(status.summary.title)
                 }
-            case .shortcut: shortcutSummary
+            case .shortcut:
+                shortcutSummary
+                if shortcut.error != nil || readingShortcut.error != nil { ShortcutWarning() }
             case .customize:
                 HStack(spacing: 5) { pillPreview; Text(reader.voiceName) }.frame(minHeight: 50)
             case .dictionary:
                 let count = dictionary.customTerms.count
                 Text(count == 1 ? "1 word" : "\(count) words")
-            case .agents: Text(tools.summary).foregroundStyle(tools.summary == "Set Up" ? accent : .secondary)
+            case .agents: Text(tools.summary).foregroundStyle(tools.summary == "Connect" ? accent : .secondary)
             case .about: AboutVersion(updates: updates)
             }
         } actions: { page in
             if page == .agents {
-                Button(action: tools.refresh) { Image(systemName: "arrow.clockwise") }
-                    .disabled(tools.busy)
-                    .accessibilityLabel("Check integrations").help("Check integrations")
+                IntegrationRefresh(checking: tools.checking, busy: tools.busy, refresh: tools.refresh)
             }
         } detail: { page in
             switch page {
@@ -161,16 +161,19 @@ struct DashboardPanel: View {
                 PillColorSettings(reader: reader, dictating: status.phase == .recording || status.phase == .transcribing)
                 ReadingSettings(reader: reader, shortcut: readingShortcut.binding, status: status)
             case .dictionary: DictionarySettings(dictionary: dictionary)
-            case .agents: AgentToolsView(tools: tools).onAppear { tools.refresh() }
+            case .agents: AgentToolsView(tools: tools)
             case .general:
                 GeneralSettings(appName: NeeApplication.displayName, helpURL: NeeApplication.helpURL, menuVisible: $menuBar.isVisible,
                                 hiddenHint: "Right-click the pill to open Settings.", isBusy: tools.busy)
             case .about:
                 AppVersion(appName: NeeApplication.displayName, updates: updates,
-                           releasesURL: URL(string: "https://github.com/hayashiii-ghub/nee/releases")!)
+                           releasesURL: URL(string: "https://github.com/hayashiii-ghub/nee/releases")!, isBusy: tools.busy)
             }
         }
         .onAppear { tools.refresh() }
+        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
+            tools.refresh()
+        }
     }
 
     private var shortcutSummary: some View {
@@ -215,8 +218,8 @@ struct DashboardPanel: View {
                 default: Text(status.microphoneLabel).foregroundStyle(.secondary)
                 }
             }
+            .buttonStyle(SettingsLinkStyle())
         }
-        .buttonStyle(.link)
         PreferenceGroup {
             PreferenceRow("Accessibility", detail: status.canPaste
                           ? "Pastes automatically."
@@ -224,7 +227,7 @@ struct DashboardPanel: View {
                 if status.canPaste {
                     Text("Allowed").foregroundStyle(.secondary)
                 } else {
-                    statusAction(.pasting).buttonStyle(.link)
+                    statusAction(.pasting).buttonStyle(SettingsLinkStyle())
                 }
             }
         }
@@ -251,7 +254,7 @@ struct DashboardPanel: View {
     @ViewBuilder private func statusAction(_ action: DictationStatus.Action) -> some View {
         switch action {
         case .setup:
-            Link("Setup Guide", destination: NeeApplication.helpURL)
+            Link("Setup Guide ↗", destination: NeeApplication.helpURL)
         case .microphone:
             Link("Open Settings…", destination: microphoneSettingsURL)
         case .pasting:
