@@ -1,5 +1,6 @@
 import AppKit
 import AVFoundation
+import Carbon.HIToolbox
 import SwiftUI
 
 @MainActor
@@ -20,6 +21,7 @@ struct DashboardView: View {
     @State private var statusNote: String?
     @State private var phase: PillPhase = .idle
     @State private var engineState: Engine.Readiness?
+    @State private var editingWord: DictionaryEdit?
 
     var body: some View {
         // Changing permissions in System Settings doesn't notify nee.
@@ -32,7 +34,7 @@ struct DashboardView: View {
             DashboardPanel(model: model, status: status, statusNote: statusNote,
                            shortcut: shortcut, readingShortcut: readingShortcut, reader: reader, dictionary: reader.dictionary,
                            dictationDownload: dictationDownload, menuBar: menuBar, updates: updates, tools: tools,
-                           navigation: navigation, onClose: onClose)
+                           navigation: navigation, editingWord: $editingWord, onClose: onClose)
         }
         .task {
             while !Task.isCancelled {
@@ -76,6 +78,7 @@ struct DashboardPanel: View {
     @ObservedObject var updates: AppUpdateController
     @ObservedObject var tools: AgentToolsController
     @ObservedObject var navigation: SettingsNavigation<Details>
+    @Binding var editingWord: DictionaryEdit?
     let onClose: () -> Void
 
     enum Details: String, CaseIterable {
@@ -115,14 +118,22 @@ struct DashboardPanel: View {
     }
 
     private var settings: some View {
-        SettingsWorkspace(
-            appName: NeeApplication.displayName,
-            sections: [[.customize, .dictionary, .status], [.shortcut, .agents], [.general, .about]],
-            selected: $navigation.page, accent: accent, onClose: onClose
+        let sections: [[Details]] = [[.customize, .dictionary, .status], [.shortcut, .agents], [.general, .about]]
+        let back: (() -> Void)? = editingWord == nil ? nil : { closeEditor() }
+        // Keep the detail mounted while the first group takes over the settings list.
+        return SettingsWorkspace(
+            appName: editingWord?.title ?? NeeApplication.displayName,
+            sections: editingWord == nil ? sections : [[]],
+            selected: $navigation.page, accent: accent,
+            onBack: back, onClose: onClose
         ) {
-            wordmark
+            if let editingWord { Text(editingWord.title).font(SettingsStyle.title) }
+            else { wordmark }
         } basics: {
-            EmptyView()
+            if let editingWord {
+                PronunciationEditor(dictionary: dictionary, original: editingWord.original, close: closeEditor)
+                    .id(editingWord)
+            }
         } value: { page in
             switch page {
             case .general: EmptyView()
@@ -143,7 +154,7 @@ struct DashboardPanel: View {
                 HStack(spacing: 5) { pillPreview; Text(reader.voiceName) }.frame(minHeight: 50)
             case .dictionary:
                 let count = dictionary.customTerms.count
-                Text(count == 1 ? "1 word" : "\(count) words")
+                if count > 0 { Text(count == 1 ? "1 word" : "\(count) words") }
             case .agents: Text(tools.summary).foregroundStyle(tools.summary == "Connect" ? accent : .secondary)
             case .about: AboutVersion(updates: updates)
             }
@@ -160,7 +171,7 @@ struct DashboardPanel: View {
             case .customize:
                 PillColorSettings(reader: reader, dictating: status.phase == .recording || status.phase == .transcribing)
                 ReadingSettings(reader: reader, shortcut: readingShortcut.binding, status: status)
-            case .dictionary: DictionarySettings(dictionary: dictionary)
+            case .dictionary: DictionarySettings(dictionary: dictionary, editing: $editingWord)
             case .agents: AgentToolsView(tools: tools)
             case .general:
                 GeneralSettings(appName: NeeApplication.displayName, helpURL: NeeApplication.helpURL, menuVisible: $menuBar.isVisible,
@@ -170,10 +181,31 @@ struct DashboardPanel: View {
                            releasesURL: URL(string: "https://github.com/hayashiii-ghub/nee/releases")!, isBusy: tools.busy)
             }
         }
+        .transformEnvironment(\.configureSettingsWindow) { configure in
+            guard let install = configure else { return }
+            configure = { configuration in
+                install(SettingsWindowConfiguration(showsDetail: configuration.showsDetail,
+                    setDetailOnLeft: configuration.setDetailOnLeft, handleKey: { event in
+                        guard editingWord != nil else { return configuration.handleKey(event) }
+                        // The panel sees arrows and Escape before the text field and its input method.
+                        guard event.keyCode == kVK_Escape, !event.isARepeat,
+                              (event.window?.firstResponder as? NSTextView)?.hasMarkedText() != true
+                        else { return false }
+                        closeEditor()
+                        return true
+                    }))
+            }
+        }
+        .onChange(of: navigation.page) { if navigation.page != .dictionary { closeEditor() } }
+        .onDisappear(perform: closeEditor)
         .onAppear { tools.refresh() }
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
             tools.refresh()
         }
+    }
+
+    private func closeEditor() {
+        if editingWord != nil { editingWord = nil }
     }
 
     private var shortcutSummary: some View {

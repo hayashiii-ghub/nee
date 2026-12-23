@@ -6,6 +6,10 @@ import Testing
 
 @MainActor
 struct SettingsWindowTests {
+    @Observable final class Editor {
+        var word: DictionaryEdit?
+    }
+
     @Test func pillPreviewMovesOnlyWhileHovered() async throws {
         guard let folder = ProcessInfo.processInfo.environment["SETTINGS_TEST_RENDER"] else { return }
         _ = NSApplication.shared
@@ -132,12 +136,14 @@ struct SettingsWindowTests {
         let missing = DictationStatus(phase: .idle, engine: .modelMissing, microphone: .notDetermined, canPaste: false)
         let ready = DictationStatus(phase: .idle, engine: .ready, microphone: .authorized, canPaste: true)
         var status = missing
+        @Bindable var editor = Editor()
         #expect(navigation.showSetupOnce(needed: !missing.canDictate))
         let controller = PanelController(title: title) { close in
             DashboardPanel(model: model, status: status, statusNote: nil, shortcut: shortcut,
                            readingShortcut: readingShortcut, reader: reader, dictionary: reader.dictionary,
                            dictationDownload: download, menuBar: menu,
-                           updates: updates, tools: tools, navigation: navigation, onClose: close).defaultAppStorage(defaults)
+                           updates: updates, tools: tools, navigation: navigation,
+                           editingWord: $editor.word, onClose: close).defaultAppStorage(defaults)
         }
         controller.show()
         let window = try #require(NSApp.windows.first { $0.delegate === controller })
@@ -154,10 +160,10 @@ struct SettingsWindowTests {
             let data = try #require(bitmap.representation(using: .png, properties: [:]))
             try data.write(to: URL(fileURLWithPath: folder).appendingPathComponent("nee-\(name).png"))
         }
-        func press(_ code: Int) async throws {
+        func press(_ code: Int, characters: String = "") async throws {
             let event = try #require(NSEvent.keyEvent(with: .keyDown, location: .zero,
                 modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: window.windowNumber,
-                context: nil, characters: "", charactersIgnoringModifiers: "", isARepeat: false, keyCode: UInt16(code)))
+                context: nil, characters: characters, charactersIgnoringModifiers: characters, isARepeat: false, keyCode: UInt16(code)))
             window.sendEvent(event)
             try await settle()
         }
@@ -231,14 +237,66 @@ struct SettingsWindowTests {
             if navigation.page == .dictionary {
                 #expect(reader.dictionary.customTerms.isEmpty)
                 try render("dictionary-empty")
-                #expect(reader.dictionary.save(term: "音羽", word: .init(reading: "おとわ", usage: .both)))
-                #expect(reader.dictionary.customTerms == ["音羽"])
+                let frame = window.frame
+                editor.word = DictionaryEdit(original: nil)
                 try await settle()
+                #expect(window.attachedSheet == nil && window.frame == frame)
+                let term = try #require(window.firstResponder as? NSTextView)
+                #expect(term.convert(term.bounds, to: nil).maxX < frame.width / 2)
+                try render("dictionary-add")
+                term.insertText("音羽", replacementRange: term.selectedRange())
+                try await settle()
+                try await press(kVK_Return, characters: "\r")
+                let reading = try #require(window.firstResponder as? NSTextView)
+                try #require(reading.string.isEmpty)
+                reading.insertText("おとわ", replacementRange: reading.selectedRange())
+                try await settle()
+                try render("dictionary-filled")
+                let save = try #require(NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: .command,
+                    timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: window.windowNumber, context: nil,
+                    characters: "s", charactersIgnoringModifiers: "s", isARepeat: false, keyCode: UInt16(kVK_ANSI_S)))
+                #expect(window.performKeyEquivalent(with: save))
+                try await settle()
+                #expect(editor.word == nil && navigation.page == .dictionary && window.frame == frame)
+                #expect(reader.dictionary.words["音羽"] == .init(reading: "おとわ", usage: .both))
+                #expect(reader.dictionary.customTerms == ["音羽"])
                 try render("dictionary")
+                editor.word = DictionaryEdit(original: "音羽")
+                try await settle()
+                let edit = try #require(window.firstResponder as? NSTextView)
+                #expect(edit.string == "音羽")
+                try render("dictionary-edit")
+                try await press(kVK_DownArrow, characters: "\u{F701}")
+                #expect(editor.word?.original == "音羽" && navigation.page == .dictionary)
+                edit.selectAll(nil)
+                edit.insertText("下書き", replacementRange: edit.selectedRange())
+                try await settle()
+                try await press(kVK_Escape)
+                #expect(editor.word == nil && navigation.page == .dictionary && reader.dictionary.customTerms == ["音羽"])
                 window.appearance = NSAppearance(named: .darkAqua)
                 try await settle()
                 try render("dictionary-dark")
                 window.appearance = NSAppearance(named: .aqua)
+                if let original = reader.dictionary.words["nene"] {
+                    editor.word = DictionaryEdit(original: "nene")
+                    try await settle()
+                    let voice = try #require(window.firstResponder as? NSTextView)
+                    #expect(voice.string == original.reading)
+                    #expect(window.frame == frame && window.attachedSheet == nil)
+                    try render("dictionary-voice")
+                    voice.selectAll(nil)
+                    voice.insertText("ねねさん", replacementRange: voice.selectedRange())
+                    try await settle()
+                    try await press(kVK_Return, characters: "\r")
+                    #expect(editor.word == nil && navigation.page == .dictionary)
+                    #expect(reader.dictionary.words["nene"] == .init(reading: "ねねさん", usage: original.usage))
+                    let edited = SpeechDictionary.Word(reading: original.reading, usage: .both)
+                    #expect(reader.dictionary.save(term: "nene", word: edited, replacing: "nene"))
+                    try await settle()
+                    #expect(reader.dictionary.customTerms == ["音羽"])
+                    try render("dictionary-custom-usage")
+                    #expect(reader.dictionary.save(term: "nene", word: original, replacing: "nene"))
+                }
             }
             if page == .status {
                 status = DictationStatus(phase: .idle, engine: .ready, microphone: .authorized, canPaste: false)
@@ -268,6 +326,16 @@ struct SettingsWindowTests {
                 window.appearance = NSAppearance(named: .darkAqua)
                 try await settle()
                 try render("customize-dark")
+                if !reader.chibiVoices.isEmpty {
+                    let previous = (reader.voiceID, reader.volume)
+                    reader.volume = 0
+                    reader.preview(.mio)
+                    try await settle()
+                    #expect(reader.previewVoice == .mio && reader.voiceID == previous.0)
+                    try render("voice-audition")
+                    reader.stop()
+                    reader.volume = previous.1
+                }
                 window.appearance = NSAppearance(named: .aqua)
                 for voice in reader.chibiVoices {
                     reader.voiceID = voice.id
@@ -310,6 +378,18 @@ struct SettingsWindowTests {
         #expect(window.frame.minX < right.minX)
         try render("left")
         try await press(kVK_UpArrow)
+        #expect(window.frame == right)
+        navigation.page = .dictionary
+        try await settle()
+        editor.word = DictionaryEdit(original: nil)
+        try await settle()
+        let rightField = try #require(window.firstResponder as? NSTextView)
+        #expect(rightField.convert(rightField.bounds, to: nil).minX > window.frame.width / 2)
+        #expect(window.frame.maxX == right.maxX && window.attachedSheet == nil)
+        try render("dictionary-add-right")
+        try await press(kVK_Escape)
+        #expect(editor.word == nil && navigation.page == .dictionary)
+        try await press(kVK_Escape)
         #expect(window.frame == right)
         try await press(kVK_Escape)
         #expect(!window.isVisible)

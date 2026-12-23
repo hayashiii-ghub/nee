@@ -83,7 +83,8 @@ struct PillColorSettings: View {
             .buttonStyle(.plain)
             .disabled(dictating || (reader.isReading && reader.previewVoice == nil))
             .onHover { hovering = $0 }
-            .help("Preview the selected voice.")
+            .accessibilityLabel(reader.previewVoice == nil ? "Preview \(reader.voiceName)" : "Stop preview")
+            .help(reader.previewVoice == nil ? "Preview \(reader.voiceName)" : "Stop preview")
             PillTintControl().accessibilityLabel("Pill color")
         }
         .frame(maxWidth: .infinity)
@@ -138,9 +139,10 @@ struct PillTintControl: View {
                     tint.wrappedValue = value
                 }
             } label: {
-                Image(systemName: "paintpalette").foregroundStyle(.tint)
+                Image(systemName: "paintpalette").font(.system(size: 16, weight: .medium))
+                    .foregroundStyle(.tint)
             }
-            .buttonStyle(ClipIconButton(size: 28, iconSize: 17))
+            .buttonStyle(PanelToolbarButton())
             .accessibilityLabel("Choose a custom color")
             .help("Choose a custom color")
         }
