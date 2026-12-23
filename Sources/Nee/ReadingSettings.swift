@@ -12,23 +12,27 @@ struct ReadingSettings: View {
 
     var body: some View {
         if !reader.chibiVoices.isEmpty {
-            PreferenceGroup() {
-                ForEach(reader.chibiVoices, id: \.id) { voice in
-                    builtInRow(voice)
+            GlassEffectContainer(spacing: 2) {
+                PreferenceGroup {
+                    ForEach(reader.chibiVoices, id: \.id) { voice in
+                        builtInRow(voice)
+                    }
                 }
             }
             .disabled(readingText)
         }
-        PreferenceGroup {
-            if reader.chibiVoices.isEmpty { voicePicker }
-            PreferenceRow("Speed") {
-                let speed = reader.rate / AVSpeechUtteranceDefaultSpeechRate
-                let value = speed.formatted(.number.precision(.fractionLength(1...2))) + "×"
-                slider("Reading speed", value: $reader.rate, range: ReadAloud.rateRange, display: value)
-            }
-            PreferenceRow("Volume") {
-                slider("Reading volume", value: $reader.volume, range: reader.volumeRange,
-                       display: reader.volume.formatted(.percent.precision(.fractionLength(0))))
+        GlassEffectContainer(spacing: 2) {
+            PreferenceGroup {
+                if reader.chibiVoices.isEmpty { voicePicker }
+                PreferenceRow("Speed") {
+                    let speed = reader.rate / AVSpeechUtteranceDefaultSpeechRate
+                    let value = speed.formatted(.number.precision(.fractionLength(1...2))) + "×"
+                    ReadingSlider(title: "Reading speed", value: $reader.rate, range: ReadAloud.rateRange, display: value)
+                }
+                PreferenceRow("Volume") {
+                    ReadingSlider(title: "Reading volume", value: $reader.volume, range: reader.volumeRange,
+                                  display: reader.volume.formatted(.percent.precision(.fractionLength(0))))
+                }
             }
         }
         .disabled(reader.isReading)
@@ -73,21 +77,15 @@ struct ReadingSettings: View {
             Button {
                 if playing { reader.stop() } else { reader.preview(voice) }
             } label: {
-                Image(systemName: playing ? "stop.fill" : "play.fill").foregroundStyle(.tint)
+                Image(systemName: playing ? "stop.fill" : "play.fill")
+                    .font(.system(size: 12, weight: .semibold)).offset(x: playing ? 0 : 1)
+                    .foregroundStyle(.tint)
             }
-            .buttonStyle(ClipIconButton(size: 30, iconSize: 12))
+            .buttonStyle(PanelToolbarButton())
             .accessibilityLabel(action).help(action)
             .disabled(dictating)
         }
         .padding(.trailing, 9)
-    }
-
-    private func slider(_ title: String, value: Binding<Float>, range: ClosedRange<Float>, display: String) -> some View {
-        HStack(spacing: 12) {
-            Text(display).font(SettingsStyle.note.monospacedDigit()).foregroundStyle(.secondary)
-                .accessibilityHidden(true)
-            Slider(value: value, in: range).frame(width: 148).accessibilityLabel(title).accessibilityValue(display)
-        }
     }
 
     private var voicePicker: some View {
@@ -124,6 +122,47 @@ struct ReadingSettings: View {
             } else {
                 Text(title)
             }
+        }
+    }
+}
+
+private struct ReadingSlider: View {
+    let title: String
+    @Binding var value: Float
+    let range: ClosedRange<Float>
+    let display: String
+    @Environment(\.isEnabled) private var enabled
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
+    @Environment(\.colorSchemeContrast) private var contrast
+    @State private var editing = false
+
+    var body: some View {
+        let nativeThumb = reduceTransparency || contrast == .increased || !enabled
+        let progress = CGFloat((value - range.lowerBound) / (range.upperBound - range.lowerBound))
+        HStack(spacing: 12) {
+            Text(display).font(SettingsStyle.note.monospacedDigit()).foregroundStyle(.secondary)
+                .accessibilityHidden(true)
+            Slider(value: $value, in: range, onEditingChanged: { editing = $0 })
+                .frame(width: 148, height: 26)
+                .sliderThumbVisibility(nativeThumb ? .visible : .hidden)
+                .overlay {
+                    // Keep dragging, keyboard adjustments and VoiceOver on the system slider.
+                    if !nativeThumb {
+                        GeometryReader { track in
+                            let width: CGFloat = 24
+                            Capsule().strokeBorder(.primary.opacity(0.18), lineWidth: 0.75)
+                                .frame(width: width, height: 18)
+                                .glassEffect(.regular, in: .capsule)
+                                .scaleEffect(editing && !reduceMotion ? 1.12 : 1)
+                                .animation(reduceMotion ? nil : .snappy(duration: 0.16), value: editing)
+                                .position(x: width / 2 + progress * (track.size.width - width), y: track.size.height / 2)
+                        }
+                        .allowsHitTesting(false)
+                        .accessibilityHidden(true)
+                    }
+                }
+                .accessibilityLabel(title).accessibilityValue(display)
         }
     }
 }
