@@ -24,6 +24,7 @@ enum DictationDestination {
 struct NeeFirstRun<Mark: View>: View {
     let step: Int
     let status: DictationStatus
+    var statusNote: String? = nil
     let model: PillModel
     @ObservedObject var download: ModelDownload
     @ObservedObject var reader: ReadAloud
@@ -149,7 +150,7 @@ struct NeeFirstRun<Mark: View>: View {
             progress
             if status.canDictate || trialBusy {
                 PreferenceGroup {
-                    Text(trialBusy ? status.summary.title : trial.result ?? model.statusNote ?? "Sample dictation")
+                    Text(trialBusy ? status.summary.title : trial.result ?? statusNote ?? "Sample dictation")
                         .lineLimit(4).settingsCell()
                 }
                 Button(status.phase == .recording ? "Stop" : trial.result == nil ? "Try dictation" : "Retry",

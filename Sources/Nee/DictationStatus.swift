@@ -1,7 +1,7 @@
 import AVFoundation
 
 struct DictationStatus {
-    let phase: PillPhase
+    let phase: VoicePhase
     let engine: Engine.Readiness?
     let microphone: AVAuthorizationStatus
     let canPaste: Bool

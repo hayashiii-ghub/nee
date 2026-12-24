@@ -6,7 +6,7 @@ import XCTest
 
 final class DashboardTests: XCTestCase {
     private func summary(
-        _ phase: PillPhase = .idle, engine: Engine.Readiness? = .ready,
+        _ phase: VoicePhase = .idle, engine: Engine.Readiness? = .ready,
         mic: AVAuthorizationStatus = .authorized, canPaste: Bool = true
     ) -> DictationStatus.Summary {
         DictationStatus(phase: phase, engine: engine, microphone: mic, canPaste: canPaste).summary

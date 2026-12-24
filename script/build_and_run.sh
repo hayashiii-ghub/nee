@@ -90,7 +90,7 @@ install_name_tool -add_rpath "@executable_path/../Frameworks" "$APP_CONTENTS/Mac
 # crispasr loads libc2pa_c.dylib from its own folder.
 cp "$ENGINE_DIR/crispasr" "$ENGINE_DIR/libc2pa_c.dylib" "$APP_CONTENTS/Helpers/"
 cp "$ENGINE_DIR/LICENSE" "$ENGINE_DIR/THIRD_PARTY_NOTICES.txt" "$APP_CONTENTS/Resources/crispasr/"
-cp "$ROOT_DIR"/Assets/MenuBar{,Recording,Transcribing,Reading}Template.svg "$ROOT_DIR/LICENSE" "$ROOT_DIR/THIRD_PARTY_NOTICES.md" "$APP_CONTENTS/Resources/"
+cp "$ROOT_DIR"/Assets/MenuBar{,Recording,Transcribing,Reading,Paused,Copied}Template.svg "$ROOT_DIR/LICENSE" "$ROOT_DIR/THIRD_PARTY_NOTICES.md" "$APP_CONTENTS/Resources/"
 cp "$ROOT_DIR/site/public/nee/nee-wordmark.svg" "$APP_CONTENTS/Resources/"
 mkdir -p "$APP_CONTENTS/Resources/skills/nee-speak" "$APP_CONTENTS/Resources/AgentMarks"
 cp "$ROOT_DIR/skills/nee-speak/SKILL.md" "$APP_CONTENTS/Resources/skills/nee-speak/"

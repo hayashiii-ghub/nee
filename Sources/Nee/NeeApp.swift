@@ -39,6 +39,7 @@ final class NeeApplication: NSObject, NSApplicationDelegate {
     )
     private var readingPort: CFMessagePort?
     private var pendingSelection: Task<Void, Never>?
+    private let activity = VoiceActivity()
     private let pill = Pill()
     private let updates = AppUpdateController()
     private let tools = AgentToolsController()
@@ -58,7 +59,7 @@ final class NeeApplication: NSObject, NSApplicationDelegate {
             updates.clearResult()
         }
     ) { [unowned self] close in
-        DashboardView(model: pill.model, engine: engine, shortcut: shortcut, readingShortcut: readingShortcut,
+        DashboardView(model: pill.model, activity: activity, engine: engine, shortcut: shortcut, readingShortcut: readingShortcut,
                       reader: reader, dictationDownload: dictationDownload, menuBar: menuBar,
                       updates: updates, tools: tools, navigation: navigation, onClose: close)
     }
@@ -70,7 +71,7 @@ final class NeeApplication: NSObject, NSApplicationDelegate {
         self?.toggleReading()
     })
     private var statusItem: NSStatusItem?
-    private var menuBarObservation: AnyCancellable?
+    private var observations = Set<AnyCancellable>()
     private var pressedAt = Date.distantPast
     private var levelTimer: Timer?
 
@@ -94,11 +95,15 @@ final class NeeApplication: NSObject, NSApplicationDelegate {
             statusMenu.menu.insertItem(item, at: 0)
         }
         pill.setContextMenu(statusMenu.menu)
-        menuBarObservation = menuBar.$isVisible.removeDuplicates()
-            .combineLatest(pill.model.$phase.removeDuplicates())
-            .sink { [weak self] visible, phase in
-                self?.updateMenuBar(visible: visible, phase: phase)
+        activity.$status
+            .sink { [weak self] status in self?.pill.show(status) }
+            .store(in: &observations)
+        menuBar.$isVisible.removeDuplicates()
+            .combineLatest(activity.$status.removeDuplicates())
+            .sink { [weak self] visible, status in
+                self?.updateMenuBar(visible: visible, status: status)
             }
+            .store(in: &observations)
 
         pill.model.tryDictation = { [weak self] in
             self?.handle(.keyDown)
@@ -106,7 +111,6 @@ final class NeeApplication: NSObject, NSApplicationDelegate {
         }
         pill.onPress = { [weak self] in self?.press() }
         pill.onRelease = { [weak self] in self?.release() }
-        pill.show(.idle)
 
         updates.onNeedsAttention = { [weak self] in
             self?.navigation.page = .about
@@ -125,10 +129,10 @@ final class NeeApplication: NSObject, NSApplicationDelegate {
         reader.canStart = { [weak self] in self?.dictation.state == .idle }
         reader.onStateChange = { [weak self] in self?.showReading($0) }
         reader.onWord = { [weak self] in self?.pill.model.push(level: 0.95) }
-        reader.onFailure = { [weak self] in self?.pill.show(.idle, note: $0) }
+        reader.onFailure = { [weak self] in self?.updateActivity(.message($0)) }
         readingPort = ReadingCommand.listen { [weak self] in self?.handleReading($0) ?? "busy" }
         let hasModel = engine.prepare()
-        if !hasModel { pill.show(.idle, note: "Open Dictation to set up dictation") }
+        if !hasModel { updateActivity(.message("Open Dictation to set up dictation")) }
         let needsSetup = !hasModel || AVCaptureDevice.authorizationStatus(for: .audio) != .authorized
         if !LaunchAtLogin.wasLaunchedAtLogin, navigation.showSetupOnce(needed: needsSetup) {
             openDashboard()
@@ -164,7 +168,8 @@ final class NeeApplication: NSObject, NSApplicationDelegate {
             } catch is CancellationError {
                 return
             } catch {
-                pill.show(.idle, note: (error as? SelectedText.Failure)?.rawValue ?? "Couldn’t read selection")
+                guard !Task.isCancelled else { return }
+                updateActivity(.message((error as? SelectedText.Failure)?.rawValue ?? "Couldn’t read selection"))
             }
         }
     }
@@ -178,7 +183,7 @@ final class NeeApplication: NSObject, NSApplicationDelegate {
         case .stop: stopReading()
         case .status: break
         }
-        return pill.model.phase.rawValue
+        return activity.status.phase.rawValue
     }
 
     @objc private func togglePause() {
@@ -190,20 +195,22 @@ final class NeeApplication: NSObject, NSApplicationDelegate {
         reader.stop()
     }
 
+    private func updateActivity(_ notice: VoiceStatus.Notice? = nil) {
+        activity.update(dictation: dictation.state, reading: reader.state, notice: notice)
+    }
+
     private func showReading(_ state: ReadAloud.State) {
-        levelTimer?.invalidate()
-        levelTimer = nil
         pauseItem.isHidden = state == .idle || reader.previewVoice != nil
         pauseItem.title = state == .paused ? "Resume Reading" : "Pause Reading"
         stopItem.isHidden = state == .idle
         readingSeparator.isHidden = state == .idle
-        switch state {
-        case .idle: pill.show(.idle); return
-        case .paused: pill.show(.paused); return
-        case .playing:
-            pendingSelection?.cancel()
-            pill.show(.reading)
-        }
+        // Stopping the reader while starting dictation must not publish an intermediate idle state.
+        guard dictation.state == .idle else { return }
+        levelTimer?.invalidate()
+        levelTimer = nil
+        updateActivity()
+        guard state == .playing else { return }
+        pendingSelection?.cancel()
         levelTimer = Timer.scheduledTimer(withTimeInterval: 1.0 / 20, repeats: true) { [weak self] _ in
             MainActor.assumeIsolated {
                 guard let self else { return }
@@ -212,7 +219,7 @@ final class NeeApplication: NSObject, NSApplicationDelegate {
         }
     }
 
-    private func updateMenuBar(visible: Bool, phase: PillPhase) {
+    private func updateMenuBar(visible: Bool, status: VoiceStatus) {
         guard visible else {
             if let statusItem { NSStatusBar.system.removeStatusItem(statusItem) }
             statusItem = nil
@@ -226,7 +233,7 @@ final class NeeApplication: NSObject, NSApplicationDelegate {
             item.button?.sendAction(on: [.leftMouseUp, .rightMouseUp])
             statusItem = item
         }
-        let image = phase.menuBarImage()
+        let image = status.phase.menuBarImage(pasteShortcut: status.showsPasteShortcut)
         statusItem?.button?.image = image
         statusItem?.button?.toolTip = image?.accessibilityDescription
         statusItem?.button?.setAccessibilityLabel(image?.accessibilityDescription ?? Self.displayName)
@@ -271,9 +278,14 @@ final class NeeApplication: NSObject, NSApplicationDelegate {
             startRecording()
         case .stopAndTranscribe:
             stopAndTranscribe()
-        case nil:
-            if dictation.state == .idle { destination = nil }
+        case nil: break
         }
+    }
+
+    private func finishDictation(_ notice: VoiceStatus.Notice? = nil) {
+        _ = dictation.handle(.finished)
+        destination = nil
+        updateActivity(notice)
     }
 
     private var destination: DictationDestination?
@@ -281,28 +293,27 @@ final class NeeApplication: NSObject, NSApplicationDelegate {
     private func startRecording() {
         // A trial must never paste into another app, even if setup closes during transcription.
         guard let destination = DictationDestination(step: navigation.setupStep, trial: pill.model.trial) else {
-            handle(.finished)
+            finishDictation()
             return
         }
         self.destination = destination
         if case .trial(let trial) = destination { trial.result = nil }
         pendingSelection?.cancel()
         guard !dictationDownload.switching else {
-            pill.show(.idle, note: "Switching speech model…")
-            handle(.finished)
+            finishDictation(.message("Switching speech model…"))
             return
         }
         reader.stop()
+        levelTimer?.invalidate()
+        levelTimer = nil
         // Without access the recorder still runs but captures silence, which would look like nothing was heard.
         guard AVCaptureDevice.authorizationStatus(for: .audio) == .authorized else {
-            pill.show(.idle, note: "Open Dictation to allow microphone access")
-            handle(.finished)
+            finishDictation(.message("Open Dictation to allow microphone access"))
             return
         }
         // The engine may have died, or the model arrived after launch. It loads while the person talks.
         guard engine.beginDictation() else {
-            pill.show(.idle, note: "Open Dictation to set up dictation")
-            handle(.finished)
+            finishDictation(.message("Open Dictation to set up dictation"))
             return
         }
         do {
@@ -310,11 +321,10 @@ final class NeeApplication: NSObject, NSApplicationDelegate {
         } catch {
             recorder.discard()
             engine.scheduleIdleStop()
-            pill.show(.idle, note: "Couldn’t start recording")
-            handle(.finished)
+            finishDictation(.message("Couldn’t start recording"))
             return
         }
-        pill.show(.recording)
+        updateActivity()
         levelTimer = Timer.scheduledTimer(withTimeInterval: 1.0 / 20, repeats: true) { [weak self] _ in
             MainActor.assumeIsolated {
                 guard let self else { return }
@@ -329,35 +339,31 @@ final class NeeApplication: NSObject, NSApplicationDelegate {
         let recording = recorder.stop()
         guard engine.isRunning else {
             try? FileManager.default.removeItem(at: recording)
-            pill.show(.idle, note: "Speech engine isn’t running")
-            handle(.finished)
+            finishDictation(.message("Speech engine isn’t running"))
             return
         }
-        pill.show(.transcribing)
+        updateActivity()
         Task { [destination] in
             // What was said should not stay on disk after it has been turned into text.
             defer { try? FileManager.default.removeItem(at: recording) }
+            let notice: VoiceStatus.Notice?
             do {
                 let text = try await transcriber.transcribe(recording, replacements: reader.dictionary.dictation)
                 if text.isEmpty {
-                    pill.show(.idle, note: "Didn’t catch that")
+                    notice = .message("Didn’t catch that")
                 } else if case .trial(let trial) = destination {
                     trial.result = text
-                    pill.show(.idle)
+                    notice = nil
                 } else if case .input(let pasteTarget) = destination {
-                    switch paster.deliver(text, to: pasteTarget) {
-                    case .sent: pill.show(.idle)
-                    case .copied: pill.show(.idle, note: "Copied. Press ⌘V to paste")
-                    case .failed: pill.show(.idle, note: "Couldn’t copy the text")
-                    }
+                    notice = .delivery(paster.deliver(text, to: pasteTarget))
                 } else {
-                    pill.show(.idle)
+                    notice = nil
                 }
             } catch {
-                pill.show(.idle, note: "Couldn’t transcribe")
+                notice = .message("Couldn’t transcribe")
             }
             engine.scheduleIdleStop()
-            handle(.finished)
+            finishDictation(notice)
         }
     }
 }

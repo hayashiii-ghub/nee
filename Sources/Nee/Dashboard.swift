@@ -6,6 +6,7 @@ import SwiftUI
 @MainActor
 struct DashboardView: View {
     let model: PillModel
+    @ObservedObject var activity: VoiceActivity
     let engine: Engine
     let shortcut: AppShortcut
     let readingShortcut: AppShortcut
@@ -17,9 +18,6 @@ struct DashboardView: View {
     let navigation: SettingsNavigation<DashboardPanel.Details>
     let onClose: () -> Void
 
-    // Only the pill preview needs the model's 20 loudness readings per second.
-    @State private var statusNote: String?
-    @State private var phase: PillPhase = .idle
     @State private var engineState: Engine.Readiness?
     @State private var editingWord: DictionaryEdit?
 
@@ -27,11 +25,11 @@ struct DashboardView: View {
         // Changing permissions in System Settings doesn't notify nee.
         TimelineView(.periodic(from: .now, by: 1)) { _ in
             let status = DictationStatus(
-                phase: phase, engine: engineState,
+                phase: activity.status.phase, engine: engineState,
                 microphone: AVCaptureDevice.authorizationStatus(for: .audio),
                 canPaste: AXIsProcessTrusted()
             )
-            DashboardPanel(model: model, status: status, statusNote: statusNote,
+            DashboardPanel(model: model, status: status, statusNote: activity.status.notice?.text,
                            shortcut: shortcut, readingShortcut: readingShortcut, reader: reader, dictionary: reader.dictionary,
                            dictationDownload: dictationDownload, menuBar: menuBar, updates: updates, tools: tools,
                            navigation: navigation, editingWord: $editingWord, onClose: onClose)
@@ -43,8 +41,6 @@ struct DashboardView: View {
                 try? await Task.sleep(for: .seconds(2))
             }
         }
-        .onReceive(model.$statusNote.removeDuplicates()) { statusNote = $0 }
-        .onReceive(model.$phase.removeDuplicates()) { phase = $0 }
     }
 }
 
@@ -109,7 +105,7 @@ struct DashboardPanel: View {
 
     var body: some View {
         if let step = navigation.setupStep {
-            NeeFirstRun(step: step, status: status, model: model, download: dictationDownload,
+            NeeFirstRun(step: step, status: status, statusNote: statusNote, model: model, download: dictationDownload,
                         reader: reader, shortcut: shortcut.binding, readingShortcut: readingShortcut.binding,
                         readOnly: $readOnly, changeStep: { navigation.setupStep = $0 }, accent: accent) { wordmark }
         } else {

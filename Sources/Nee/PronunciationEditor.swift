@@ -153,6 +153,9 @@ struct PronunciationEditor: View {
                                 dictionary.remove(original)
                                 close()
                             }
+                            Button("Cancel", role: .cancel) {}
+                        } message: {
+                            Text("This removes the word and its reading from your dictionary.")
                         }
                 }
             }

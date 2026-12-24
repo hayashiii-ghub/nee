@@ -96,7 +96,7 @@ struct AgentToolsView: View {
                 IntegrationRow(name: client.title, state: tools.state(for: client),
                                connect: { Task { await tools.change(.setup, for: client) } },
                                disconnect: removable ? { Task { await tools.change(.disconnect, for: client) } } : nil,
-                               removalMessage: "Remove the nee-speak skill for this tool. Other settings stay the same.") {
+                               removalMessage: "Your voices and dictionary stay on this Mac.") {
                     mark(client)
                 }
             }
