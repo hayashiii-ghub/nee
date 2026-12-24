@@ -1,13 +1,7 @@
 import AppKit
 import SwiftUI
 
-enum PillPhase: String {
-    case idle
-    case recording
-    case transcribing
-    case reading
-    case paused
-
+extension VoicePhase {
     var label: String {
         switch self {
         case .idle: NeeApplication.displayName
@@ -19,17 +13,16 @@ enum PillPhase: String {
     }
 
     @MainActor
-    func menuBarImage(in bundle: Bundle = .main) -> NSImage? {
-        let description = self == .idle ? label : "\(NeeApplication.displayName) \(label)"
+    func menuBarImage(in bundle: Bundle = .main, pasteShortcut: Bool = false) -> NSImage? {
+        let paste = self == .idle && pasteShortcut
+        let description = paste ? "\(NeeApplication.displayName) \(VoiceStatus.Notice.copied.text)"
+            : self == .idle ? label : "\(NeeApplication.displayName) \(label)"
         let name = switch self {
-        case .idle: "MenuBarTemplate"
+        case .idle: paste ? "MenuBarCopiedTemplate" : "MenuBarTemplate"
         case .recording: "MenuBarRecordingTemplate"
         case .transcribing: "MenuBarTranscribingTemplate"
         case .reading: "MenuBarReadingTemplate"
-        case .paused: "MenuBarReadingTemplate"
-        }
-        if self == .paused, let image = NSImage(systemSymbolName: "pause.fill", accessibilityDescription: description) {
-            return image
+        case .paused: "MenuBarPausedTemplate"
         }
         guard let url = bundle.url(forResource: name, withExtension: "svg"),
               let image = NSImage(contentsOf: url) else {
@@ -59,8 +52,7 @@ enum PillPhase: String {
 final class PillModel: ObservableObject {
     weak var trial: DictationTrial?
     var tryDictation: () -> Void = {}
-    @Published var phase: PillPhase = .idle
-    @Published var statusNote: String?
+    @Published var phase: VoicePhase = .idle
     @Published var level: CGFloat = 0
     @Published var isHovered = false
 
@@ -139,20 +131,20 @@ final class Pill {
         panel.contentView?.menu = menu
     }
 
-    func show(_ phase: PillPhase, note: String? = nil) {
-        model.statusNote = note
-        if phase == .recording || phase == .reading {
+    func show(_ status: VoiceStatus) {
+        let phase = status.phase
+        if model.phase != phase && (phase == .recording || phase == .reading) {
             model.level = 0
         }
         model.phase = phase
         layout(animated: panel.isVisible)
         panel.orderFrontRegardless()
-        say(note)
+        say(status.notice)
     }
 
-    private func say(_ note: String?) {
+    private func say(_ notice: VoiceStatus.Notice?) {
         noteDismissal?.cancel()
-        guard let note, let visible = (NSScreen.main ?? NSScreen.screens.first)?.visibleFrame else {
+        guard let note = notice?.text, let visible = (NSScreen.main ?? NSScreen.screens.first)?.visibleFrame else {
             notePanel.orderOut(nil)
             return
         }
@@ -168,6 +160,8 @@ final class Pill {
             .announcement: note,
             .priority: NSAccessibilityPriorityLevel.high.rawValue
         ])
+        // The shared paste hint disappears together with its menu-bar shortcut.
+        guard notice != .copied else { return }
         noteDismissal = Task { [weak self] in
             try? await Task.sleep(for: .seconds(3))
             if !Task.isCancelled { self?.notePanel.orderOut(nil) }

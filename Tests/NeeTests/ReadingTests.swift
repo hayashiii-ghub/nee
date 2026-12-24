@@ -142,10 +142,10 @@ struct ReadingTests {
         #expect(!status.canDictate)
         #expect(status.summary.title == "Reading aloud")
         #expect(status.summary.action == nil)
-        #expect(PillPhase.reading.menuBarImage()?.accessibilityDescription == "nee. Reading aloud")
-        #expect(PillPhase.paused.menuBarImage()?.accessibilityDescription == "nee. Reading paused")
+        #expect(VoicePhase.reading.menuBarImage()?.accessibilityDescription == "nee. Reading aloud")
+        #expect(VoicePhase.paused.menuBarImage()?.accessibilityDescription == "nee. Reading paused")
         func height(_ level: CGFloat, reduced: Bool = false) -> CGFloat {
-            PillPhase.reading.mouthSize(in: CGSize(width: 48, height: 15), hovered: false, level: level,
+            VoicePhase.reading.mouthSize(in: CGSize(width: 48, height: 15), hovered: false, level: level,
                                         reduceMotion: reduced).height
         }
         #expect(height(1) > height(0))

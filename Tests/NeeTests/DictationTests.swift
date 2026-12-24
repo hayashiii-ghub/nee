@@ -19,6 +19,57 @@ final class DictationTests: XCTestCase {
         XCTAssertEqual(DictationReplacements([:]).apply(to: "ＡＢＣ ｶﾅ"), "ＡＢＣ ｶﾅ")
     }
 
+    @MainActor
+    func testRejectedDictationKeepsTheReadersPhaseAndCLILabel() {
+        let activity = VoiceActivity()
+        var dictation = Dictation()
+        for (state, expected) in [(ReadAloud.State.playing, "reading"), (.paused, "paused")] {
+            activity.update(dictation: dictation.state, reading: state)
+            XCTAssertEqual(dictation.handle(.keyDown), .startRecording)
+            _ = dictation.handle(.finished)
+            activity.update(dictation: dictation.state, reading: state, notice: .message("Switching speech model…"))
+            XCTAssertEqual(activity.status.phase.rawValue, expected)
+            XCTAssertNotNil(activity.status.notice)
+            XCTAssertFalse(activity.status.showsPasteShortcut)
+        }
+    }
+
+    @MainActor
+    func testFeedbackCannotTurnRecordingOrTranscribingIntoIdle() {
+        let activity = VoiceActivity()
+        var dictation = Dictation()
+        _ = dictation.handle(.keyDown)
+        activity.update(dictation: dictation.state, reading: .idle)
+        XCTAssertEqual(activity.status.phase.rawValue, "recording")
+        _ = dictation.handle(.keyUp(heldFor: 1))
+        activity.update(dictation: dictation.state, reading: .idle, notice: .message("Couldn’t read selection"))
+        XCTAssertEqual(activity.status.phase.rawValue, "transcribing")
+        _ = dictation.handle(.finished)
+        activity.update(dictation: dictation.state, reading: .idle, notice: .delivery(.sent))
+        XCTAssertEqual(activity.status.phase.rawValue, "idle")
+        XCTAssertNil(activity.status.notice)
+        activity.update(dictation: .idle, reading: .idle, notice: .delivery(.failed))
+        XCTAssertFalse(activity.status.showsPasteShortcut)
+    }
+
+    @MainActor
+    func testManualPasteHintExpiresAndCannotClearTheNextActivity() async throws {
+        let activity = VoiceActivity(pasteDuration: .milliseconds(15))
+        activity.update(dictation: .idle, reading: .idle, notice: .delivery(.copied))
+        XCTAssertTrue(activity.status.showsPasteShortcut)
+        XCTAssertEqual(activity.status.phase.rawValue, "idle")
+        for _ in 0..<100 where activity.status.showsPasteShortcut {
+            try await Task.sleep(for: .milliseconds(5))
+        }
+        XCTAssertNil(activity.status.notice)
+        activity.update(dictation: .idle, reading: .idle, notice: .delivery(.copied))
+        activity.update(dictation: .idle, reading: .playing, notice: .message("Switching speech model…"))
+        XCTAssertFalse(activity.status.showsPasteShortcut)
+        try await Task.sleep(for: .milliseconds(40))
+        XCTAssertEqual(activity.status.phase, .reading)
+        XCTAssertNotNil(activity.status.notice)
+    }
+
     func testReleaseAtTapThresholdStopsImmediately() {
         var dictation = Dictation()
         XCTAssertEqual(dictation.handle(.keyDown), .startRecording)
