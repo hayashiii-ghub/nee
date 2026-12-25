@@ -66,6 +66,45 @@ struct DictionarySettings: View {
     }
 }
 
+// SwiftUI's segmented picker keeps its intrinsic width even in a wider frame.
+private struct WordUsagePicker: NSViewRepresentable {
+    typealias Usage = SpeechDictionary.Usage
+    @Binding var selection: Usage
+
+    func makeCoordinator() -> Coordinator { Coordinator() }
+
+    func makeNSView(context: Context) -> NSSegmentedControl {
+        let control = NSSegmentedControl(labels: Usage.allCases.map(\.title), trackingMode: .selectOne,
+                                         target: context.coordinator, action: #selector(Coordinator.selectUsage(_:)))
+        control.segmentDistribution = .fillEqually
+        control.setAccessibilityLabel("Use for")
+        return control
+    }
+
+    func updateNSView(_ control: NSSegmentedControl, context: Context) {
+        context.coordinator.selection = $selection
+        control.isEnabled = context.environment.isEnabled
+        if let index = Usage.allCases.firstIndex(of: selection), control.selectedSegment != index {
+            control.selectedSegment = index
+        }
+    }
+
+    func sizeThatFits(_ proposal: ProposedViewSize, nsView: NSSegmentedControl, context: Context) -> CGSize? {
+        let size = nsView.intrinsicContentSize
+        return CGSize(width: proposal.width ?? size.width, height: size.height)
+    }
+
+    @MainActor final class Coordinator: NSObject {
+        var selection: Binding<Usage>?
+
+        @objc func selectUsage(_ control: NSSegmentedControl) {
+            let choices = Usage.allCases
+            guard choices.indices.contains(control.selectedSegment) else { return }
+            selection?.wrappedValue = choices[control.selectedSegment]
+        }
+    }
+}
+
 struct PronunciationEditor: View {
     private enum Field { case term, reading }
     @FocusState private var focused: Field?
@@ -88,15 +127,22 @@ struct PronunciationEditor: View {
         _usage = State(initialValue: word?.usage ?? .both)
     }
 
+    private var draft: (String, SpeechDictionary.Word) {
+        (term.trimmingCharacters(in: .whitespacesAndNewlines),
+         .init(reading: reading.trimmingCharacters(in: .whitespacesAndNewlines), usage: usage))
+    }
+
+    private func save() {
+        // The keyboard shortcut can retain its action while the selection changes.
+        let (name, word) = draft
+        if dictionary.save(term: name, word: word, replacing: original) { close() }
+    }
+
     var body: some View {
-        let name = term.trimmingCharacters(in: .whitespacesAndNewlines)
-        let word = SpeechDictionary.Word(reading: reading.trimmingCharacters(in: .whitespacesAndNewlines), usage: usage)
+        let (name, word) = draft
         let builtIn = original.flatMap { dictionary.builtIns[$0] }
         let conflict = dictionary.conflict(term: name, word: word, replacing: original)
         let valid = !name.isEmpty && !word.reading.isEmpty && conflict == nil
-        let save = {
-            if valid && dictionary.save(term: name, word: word, replacing: original) { close() }
-        }
 
         VStack(alignment: .leading, spacing: 12) {
             Grid(alignment: .leading, horizontalSpacing: 12, verticalSpacing: 14) {
@@ -121,11 +167,7 @@ struct PronunciationEditor: View {
             .textFieldStyle(.roundedBorder)
             .padding(.top, 16)
             Text("Use for")
-            Picker("Use for", selection: $usage) {
-                ForEach(SpeechDictionary.Usage.allCases, id: \.self) { option in
-                    Text(option.title).tag(option)
-                }
-            }.labelsHidden().pickerStyle(.segmented)
+            WordUsagePicker(selection: $usage)
             Group {
                 if let conflict {
                     Text(conflict).foregroundStyle(.orange).lineLimit(2)
@@ -139,7 +181,6 @@ struct PronunciationEditor: View {
             .font(SettingsStyle.note)
             .frame(maxWidth: .infinity, minHeight: 40, alignment: .leading)
             Spacer(minLength: 0)
-            Divider()
             SettingsEditorActions(canSave: valid, cancel: close, save: save) {
                 if let builtIn {
                     Button("Reset") {
@@ -160,7 +201,7 @@ struct PronunciationEditor: View {
                 }
             }
         }
-        .padding(.horizontal, 13)
+        .padding(.horizontal, PanelLayout.horizontalInset)
         .containerRelativeFrame(.vertical) { height, _ in max(290, height - 16) }
         .task {
             await Task.yield()

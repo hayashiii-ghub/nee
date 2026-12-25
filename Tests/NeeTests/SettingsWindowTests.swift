@@ -273,6 +273,32 @@ struct SettingsWindowTests {
                 try await settle()
                 try await press(kVK_Escape)
                 #expect(editor.word == nil && navigation.page == .dictionary && reader.dictionary.customTerms == ["音羽"])
+
+                func usagePicker(in view: NSView) -> NSSegmentedControl? {
+                    if let control = view as? NSSegmentedControl, control.accessibilityLabel() == "Use for" {
+                        return control
+                    }
+                    return view.subviews.lazy.compactMap { usagePicker(in: $0) }.first
+                }
+                editor.word = DictionaryEdit(original: "音羽")
+                try await settle()
+                let picker = try #require(usagePicker(in: host))
+                let rect = picker.convert(picker.bounds, to: host)
+                #expect(rect.minX == 2 * PanelLayout.horizontalInset)
+                #expect(rect.maxX == home.width - rect.minX)
+                #expect(picker.selectedSegment == 0)
+                try #require(window.makeFirstResponder(picker))
+                // performClick can exit SwiftPM's event loop before the remaining panels render.
+                picker.selectedSegment = 1
+                try #require(picker.sendAction(picker.action, to: picker.target))
+                try await settle()
+                #expect(picker.selectedSegment == 1)
+                try render("dictionary-dictation")
+                #expect(window.performKeyEquivalent(with: save))
+                try await settle()
+                #expect(editor.word == nil && navigation.page == .dictionary)
+                #expect(reader.dictionary.words["音羽"] == .init(reading: "おとわ", usage: .dictation))
+
                 window.appearance = NSAppearance(named: .darkAqua)
                 try await settle()
                 try render("dictionary-dark")
@@ -282,6 +308,8 @@ struct SettingsWindowTests {
                     try await settle()
                     let voice = try #require(window.firstResponder as? NSTextView)
                     #expect(voice.string == original.reading)
+                    let voiceUsage = try #require(usagePicker(in: host))
+                    #expect(voiceUsage.selectedSegment == 2)
                     #expect(window.frame == frame && window.attachedSheet == nil)
                     try render("dictionary-voice")
                     voice.selectAll(nil)
