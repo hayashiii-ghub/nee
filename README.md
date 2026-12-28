@@ -6,6 +6,15 @@
 
 macOS 26以降 · Apple Silicon
 
+<a href="https://nee.shigoto.dev/?lang=ja">
+  <picture>
+    <source media="(max-width: 600px) and (prefers-color-scheme: dark)" srcset="./.github/readme/compact-dark.png">
+    <source media="(max-width: 600px)" srcset="./.github/readme/compact-light.png">
+    <source media="(prefers-color-scheme: dark)" srcset="./.github/readme/wide-dark.png">
+    <img src="./.github/readme/wide-light.png" width="640" alt="nee. のデモを見る。Macで読み上げ中の画面に表示される赤いバー">
+  </picture>
+</a>
+
 ## セットアップ
 
 ZIPを展開し、`nee.app` を開いて「Install & Open」を選びます。
