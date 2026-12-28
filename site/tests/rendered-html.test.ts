@@ -62,7 +62,7 @@ test("builds the nee site at the root with its social image and download link", 
   assert.ok(html.includes(`property="og:image" content="${ogURL}"`));
   assert.ok(html.includes(`name="twitter:image" content="${ogURL}"`));
   for (const { meta } of Object.values(siteCopy))
-    assert.ok(meta.imageAlt.includes(siteCopy.en.heroTitle.join("")));
+    assert.ok(meta.imageAlt.includes(meta.cardTitle.join(meta === siteCopy.en.meta ? " " : "")));
   const faviconHash = createHash("sha256")
     .update(readFileSync(join(distRoot, "nee/nee-favicon.svg")))
     .digest("hex")
@@ -84,7 +84,8 @@ test("builds the nee site at the root with its social image and download link", 
   assert.equal(scripts.length, 1);
   assert.ok(styles.length > 0);
   const referenced = new Set<string>();
-  for (const match of html.matchAll(/(?:src|srcset|href|content)="([^"]+)"/g)) {
+  const localized = readFileSync(join(distRoot, "ja/index.html"), "utf8");
+  for (const match of (html + localized).matchAll(/(?:src|srcset|href|content)="([^"]+)"/g)) {
     const value = match[1]!;
     if (!value.startsWith("/") && !value.startsWith("https://nee.shigoto.dev/")) continue;
     const pathname = new URL(value, "https://nee.shigoto.dev").pathname;
@@ -237,12 +238,13 @@ test("escapes translated text, HTML attributes, and generated asset URLs", () =>
     "<main></main>",
     { scripts: ['/assets/a"><img>.js'], styles: ['/assets/a" onload="x.css'] },
     "en",
-    '/nee/a"><img>.png',
+    { en: '/nee/a"><img>.png', ja: '/nee/b"><img>.png' },
     '/nee/a" onload="x.svg',
   );
   assert.ok(document.includes('src="/assets/a&quot;&gt;&lt;img&gt;.js"'));
   assert.ok(document.includes('href="/assets/a&quot; onload=&quot;x.css"'));
   assert.ok(document.includes('content="/nee/a&quot;&gt;&lt;img&gt;.png"'));
+  assert.ok(document.includes('data-ja="/nee/b&quot;&gt;&lt;img&gt;.png"'));
   assert.ok(document.includes('href="/nee/a&quot; onload=&quot;x.svg"'));
 });
 
@@ -302,5 +304,24 @@ test("keeps the language between apps and links the current app back to the top"
       assert.equal(links.match(/<picture>/g)?.length, 3);
       assert.doesNotMatch(footer, /class="brand/);
     }
+  }
+});
+
+test("serves the Japanese description and card without running client scripts", () => {
+  const html = readFileSync(join(distRoot, "ja/index.html"), "utf8");
+  const png = readFileSync(join(distRoot, "nee/nee-og-ja.png"));
+  assert.deepEqual([png.readUInt32BE(16), png.readUInt32BE(20)], [1200, 630]);
+  const hash = createHash("sha256").update(png).digest("hex").slice(0, 12);
+  const image = `https://nee.shigoto.dev/nee/nee-og-ja.png?v=${hash}`;
+  assert.ok(html.includes('<html lang="ja">'));
+  assert.ok(html.includes('property="og:url" content="https://nee.shigoto.dev/?lang=ja"'));
+  for (const key of ['property="og', 'name="twitter']) {
+    assert.ok(html.includes(`${key}:image" content="${image}"`));
+    assert.ok(
+      html.includes(`${key}:description" content="${escapeHtml(siteCopy.ja.meta.description)}"`),
+    );
+    assert.ok(
+      html.includes(`${key}:image:alt" content="${escapeHtml(siteCopy.ja.meta.imageAlt)}"`),
+    );
   }
 });
