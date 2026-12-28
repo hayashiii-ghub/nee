@@ -73,8 +73,8 @@ export const siteCopy = {
       title: "nee.",
       description:
         "Your AI tells you out loud when it’s done. Dictate with Option + N, and hear selected text with Option + Shift + N. Three Japanese voices are included, and everything runs on your Mac.",
-      imageAlt:
-        "The nee. app icon, a rose-colored mouth, above the headline “Your AI says hey back.”",
+      cardTitle: ["Speak it.", "See it typed."],
+      imageAlt: "nee. — Speak it. See it typed. A voice waveform and a dictated note on a Mac.",
     },
     skip: "Skip to content",
     home: "nee. home",
@@ -218,7 +218,8 @@ export const siteCopy = {
       title: "nee.",
       description:
         "AIの作業が終わると、声で知らせてくれます。Option + N で音声入力、Option + Shift + N で選んだ文章の読み上げもできます。日本語の3つの声が入っていて、録音も文字起こしも読み上げもMacの中で行います。",
-      imageAlt: "ローズ色の口のアプリアイコンと、英語の見出し「Your AI says hey back.」。",
+      cardTitle: ["話した声が、", "文字になる。"],
+      imageAlt: "nee.「話した声が、文字になる。」音声の波形と、Macで入力したメモ。",
     },
     skip: "本文へ移動",
     home: "nee. ホーム",
