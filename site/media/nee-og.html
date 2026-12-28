@@ -20,57 +20,56 @@
         display: grid;
         place-items: center;
         align-content: center;
-        gap: 86px;
+        grid-template-rows: 110px 178px;
+        gap: 70px;
         width: 100vw;
         height: 100vh;
         overflow: hidden;
         color: #1d1d1f;
       }
       .product {
-        width: 260px;
-        height: 260px;
+        width: 214px;
+        height: 214px;
         /* Center the mouth, which sits below the center of the SVG viewBox. */
         transform: translateY(-15%);
       }
       .page h1 {
-        font-size: 106px;
+        font-size: 90px;
         letter-spacing: -0.033em;
-        font-weight: 700;
+        font-weight: 600;
         line-height: 1.18;
         white-space: nowrap;
       }
       .page h1:lang(ja) {
-        font-size: 97px;
+        font-size: 82px;
         letter-spacing: -0.012em;
-        font-weight: 700;
         font-feature-settings: "palt";
       }
       .example {
         display: flex;
         align-items: center;
-        gap: 54px;
-        height: 208px;
+        gap: 48px;
       }
       .speech {
         display: flex;
-        gap: 9px;
+        gap: 8px;
         align-items: center;
       }
       .speech i {
-        width: 10px;
+        width: 8px;
         flex: none;
         background: #ae4a5b;
         border-radius: 5px;
       }
       .transcript {
-        font-size: 77px;
+        font-size: 64px;
         font-weight: 600;
         letter-spacing: -0.03em;
       }
       .transcript::after {
         content: "";
         display: inline-block;
-        width: 5px;
+        width: 4px;
         height: 1.08em;
         border-radius: 2px;
         background: #1973ed;
