@@ -1,0 +1,948 @@
+/* What is drawn on the pictured Macs. Everything keeps its real size at any page width: as on a
+   Mac, a narrower window shows less, not smaller text. */
+.window,
+.panel {
+  --ink: light-dark(#1d1d1f, #f5f5f7);
+  --dim: light-dark(#6e6e73, #a1a1a6);
+  --line: light-dark(rgb(0 0 0 / 0.1), rgb(255 255 255 / 0.11));
+  --content: light-dark(#fff, #2a2a2d);
+  --red: #ff6058;
+  --yellow: #ffbf2e;
+  --green: #28c840;
+  color: var(--ink);
+  font: 500 13px/1.35 var(--system);
+  text-align: start;
+  user-select: none;
+}
+.window,
+.panel {
+  --edge: light-dark(rgb(16 27 48 / 0.16), rgb(0 0 0 / 0.68));
+  --glint: light-dark(rgb(255 255 255 / 0.95), rgb(255 255 255 / 0.22));
+  --shade: light-dark(rgb(23 37 60 / 0.21), rgb(0 0 0 / 0.55));
+  border-radius: 20px;
+  box-shadow:
+    inset 0 1px 0 var(--glint),
+    inset 0 0 0 0.5px var(--glint),
+    0 0 0 0.5px var(--edge),
+    0 23px 42px -16px var(--shade),
+    0 7px 16px -8px var(--shade),
+    0 1px 3px -1px var(--edge);
+}
+.window {
+  background: var(--content);
+  overflow: hidden;
+  transition:
+    opacity 0.3s,
+    scale 0.3s,
+    visibility 0.3s;
+}
+.lights {
+  flex: none;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: var(--red);
+  box-shadow:
+    19px 0 var(--yellow),
+    38px 0 var(--green);
+  transition:
+    background-color 0.25s,
+    box-shadow 0.25s;
+}
+.titleBar {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 42px;
+}
+.titleBar .lights {
+  position: absolute;
+  left: 15px;
+}
+.titleBar b {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-weight: 650;
+}
+.tools {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  height: 36px;
+  padding: 0 11px;
+  border-radius: 99px;
+  background: linear-gradient(
+    to bottom,
+    light-dark(#fff, #ffffff1c),
+    light-dark(#f8f9fb, #ffffff09)
+  );
+  box-shadow:
+    inset 0 1px 0 light-dark(#fff, #ffffff21),
+    0 0 0 0.5px light-dark(rgb(0 0 0 / 0.1), rgb(255 255 255 / 0.1)),
+    0 2px 6px light-dark(rgb(0 0 0 / 0.07), rgb(0 0 0 / 0.3));
+}
+.tools svg {
+  width: 16px;
+  height: 16px;
+  opacity: 0.62;
+}
+.page .solid {
+  fill: currentColor;
+  stroke: none;
+}
+/* The app's own marks, colored as it colors them (AgentToolsView.swift). */
+.agentMark {
+  flex: none;
+  width: 17px;
+  height: 17px;
+  background: currentColor;
+  mask: var(--mark) center / contain no-repeat;
+}
+.agentMark.codex {
+  --mark: url("/nee/agent-codex.svg");
+}
+.agentMark.claude {
+  --mark: url("/nee/agent-claude.svg");
+  background: light-dark(#c35733, #f1916d);
+}
+.agentMark.grok {
+  --mark: url("/nee/agent-grok.svg");
+}
+.agentMark.antigravity {
+  --mark: url("/nee/agent-antigravity.svg");
+  background: linear-gradient(135deg, #007aff, #af52de);
+}
+
+/* The AI's own window: what you asked, and its answer. */
+.chat {
+  font-size: 14px;
+  line-height: 1.5;
+}
+.chat .titleBar {
+  font-size: 13px;
+}
+.asked {
+  justify-self: end;
+  padding: 7px 13px;
+  border-radius: 16px;
+  background: light-dark(rgb(0 0 0 / 0.07), rgb(255 255 255 / 0.11));
+  white-space: pre-line;
+}
+/* What you ask goes into the field at the bottom, then into the conversation. */
+.chat {
+  display: grid;
+  grid-template: 42px minmax(0, 1fr) auto / minmax(0, 1fr);
+}
+.log {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+  gap: 9px;
+  padding: 0 16px;
+}
+.field {
+  display: flex;
+  align-items: flex-end;
+  margin: 0 14px 14px;
+  padding: 8px 15px;
+  border-radius: 19px;
+  background: light-dark(#fff, rgb(255 255 255 / 0.05));
+  box-shadow: inset 0 0 0 0.5px light-dark(rgb(0 0 0 / 0.16), rgb(255 255 255 / 0.16));
+  white-space: pre-line;
+}
+.hint {
+  color: var(--dim);
+}
+/* While the AI works, its answer is three dots in the place the answer will take. */
+.typing,
+.answer {
+  padding-inline: 4px;
+}
+.answer {
+  text-wrap: balance;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+.typing {
+  visibility: hidden;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  height: 1.5em;
+}
+.typing i {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: currentColor;
+  opacity: 0.35;
+}
+/* The insertion point. */
+.caret {
+  display: inline-block;
+  width: 1.5px;
+  height: 1.15em;
+  margin-left: 1px;
+  vertical-align: -0.2em;
+  background: var(--ink);
+}
+
+/* The app's panel at its own measures (SettingsPanel.swift). */
+.panel {
+  width: 342px;
+  padding-bottom: 12px;
+  border-radius: 22px;
+  background:
+    radial-gradient(ellipse at top left, light-dark(#ffffffe3, #ffffff10), transparent 76%),
+    linear-gradient(145deg, light-dark(#f4f5f7, #37383c), light-dark(#e7e9ef, #28292e));
+  font-size: 14px;
+}
+.panelBar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 58px;
+  padding: 0 10px 0 25px;
+}
+.panelBar b {
+  font-size: 17px;
+  font-weight: 650;
+}
+.rows {
+  margin: 0 13px;
+  padding: 0 13px;
+  border-radius: 13px;
+  background: light-dark(#fff, rgb(255 255 255 / 0.05));
+  box-shadow:
+    inset 0 1px 1px var(--glint),
+    0 3px 6px -2px #151f3210,
+    0 0 0 0.5px #151f3214;
+}
+.rows li {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  height: 46px;
+}
+.rows li + li {
+  border-top: 0.5px solid var(--line);
+}
+.rows .agentMark {
+  width: 20px;
+  height: 20px;
+}
+.rows b {
+  flex: 1;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.links {
+  margin-top: 12px;
+}
+/* The app's glass capsule button, and once connected its green dot and menu. */
+.state {
+  padding: 5px 13px;
+  border-radius: 99px;
+  font-size: 13px;
+  font-weight: 600;
+  background: light-dark(#fff, rgb(255 255 255 / 0.13));
+  box-shadow:
+    0 0 0 0.5px light-dark(rgb(0 0 0 / 0.12), rgb(255 255 255 / 0.12)),
+    0 1px 3px light-dark(rgb(0 0 0 / 0.1), rgb(0 0 0 / 0.35));
+}
+.state.on {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0;
+  background: none;
+  box-shadow: none;
+  font-weight: 500;
+}
+.state.on::before {
+  content: "";
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--green);
+}
+.state.on::after {
+  content: "";
+  width: 5px;
+  height: 5px;
+  margin: -3px 2px 0 1px;
+  border: solid currentColor;
+  border-width: 0 1.4px 1.4px 0;
+  opacity: 0.6;
+  rotate: 45deg;
+}
+.switch {
+  display: grid;
+  justify-items: end;
+  align-items: center;
+}
+.switch > * {
+  grid-area: 1 / 1;
+}
+.switch > :not(.on) {
+  opacity: 0;
+}
+.spin {
+  width: 15px;
+  height: 15px;
+  border: 2px solid light-dark(rgb(0 0 0 / 0.1), rgb(255 255 255 / 0.16));
+  border-top-color: light-dark(rgb(0 0 0 / 0.55), rgb(255 255 255 / 0.75));
+  border-radius: 50%;
+}
+
+.menuBar {
+  background: light-dark(#ffffff77, #080a106e);
+  box-shadow: inset 0 -0.5px light-dark(#141e341c, #ffffff1a);
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  height: 32px;
+  padding-inline: 18px;
+  font: 500 13.5px/1 var(--system);
+  white-space: nowrap;
+  color: light-dark(rgb(0 0 0 / 0.84), rgb(255 255 255 / 0.93));
+}
+.menuBar > * {
+  flex: none;
+}
+.menuBar > svg {
+  width: 17px;
+  height: 17px;
+  stroke-width: 2.3;
+}
+.front {
+  display: flex;
+  gap: 18px;
+}
+.front b {
+  font-weight: 700;
+}
+.clock {
+  display: flex;
+  gap: 7px;
+}
+.battery {
+  position: relative;
+  width: 25px;
+  height: 12px;
+  margin-right: 3px;
+  padding: 1.5px;
+  border: 1.2px solid color-mix(in srgb, currentColor 45%, transparent);
+  border-radius: 4px;
+}
+.battery::before {
+  content: "";
+  display: block;
+  width: 72%;
+  height: 100%;
+  border-radius: 1.5px;
+  background: currentColor;
+}
+.battery::after {
+  content: "";
+  position: absolute;
+  top: 50%;
+  right: -4px;
+  width: 1.8px;
+  height: 4px;
+  border-radius: 0 1px 1px 0;
+  background: color-mix(in srgb, currentColor 45%, transparent);
+  translate: 0 -50%;
+}
+
+/* Mac keycaps, white by day and black by night, shown on the screen the way a screencast shows the
+   keys as they are pressed. They turn over, black by day, for as long as they are down. */
+.keys {
+  --key: linear-gradient(157deg, light-dark(#fff, #393b41), light-dark(#edeef1, #1e2025));
+  --pressed: linear-gradient(166deg, light-dark(#353840, #fff), light-dark(#17181c, #e7e8eb));
+  --lip: light-dark(#adafb7, #0a0b0e);
+  --bevel: light-dark(#fff, #ffffff3d);
+  --rim: light-dark(#70778670, #000b);
+  --contact: light-dark(#1b233447, #000a);
+  --rest:
+    inset 0 1px 1px var(--bevel), 0 0 0 0.5px var(--rim), 0 2px 0 var(--lip), 0 2.5px 0 var(--rim),
+    0 4px 3px -1px var(--contact), 0 10px 12px -5px var(--contact);
+  --down:
+    inset 0 1px 1px var(--bevel), 0 0 0 0.5px var(--rim), 0 0.5px 0 var(--lip), 0 1px 0 var(--rim),
+    0 2px 2px -1px var(--contact), 0 3px 4px -2px var(--contact);
+  display: grid;
+  grid-template-columns: auto auto;
+  gap: 12px;
+}
+.page .keys kbd {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 66px;
+  height: 62px;
+  margin: 0;
+  padding: 0;
+  border-radius: 12px;
+  font: 400 24px/1 var(--system);
+  color: light-dark(#2b2b2e, #e9e9ec);
+  background:
+    var(--pressed) 0 100% / 100% var(--fill, 0%) no-repeat,
+    var(--key);
+  box-shadow: var(--rest);
+}
+/* A stationary bevel over the moving fill keeps the top face concave during a press. */
+.keys kbd::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background:
+    radial-gradient(ellipse 80% 90% at 50% 105%, #ffffff16, transparent 90%),
+    linear-gradient(165deg, #ffffff12, transparent 60%);
+  box-shadow:
+    inset 0 -1px 1px #0002,
+    inset 0 0 0 1px #ffffff25;
+}
+.keys kbd::after {
+  content: "";
+  position: absolute;
+  inset: 2px;
+  border-radius: 10px;
+  box-shadow:
+    inset 0 3px 8px #060b161a,
+    inset 0 -2px 5px #ffffff16;
+}
+/* A modifier has its symbol and its name in opposite corners. */
+.page .keys .option {
+  place-items: stretch;
+  width: 84px;
+  padding: 9px 11px 10px;
+}
+.option span {
+  justify-self: end;
+  font-size: 15px;
+}
+.option small {
+  align-self: end;
+  font-size: 11px;
+  letter-spacing: 0.01em;
+}
+
+/* The pill (Pill.swift, PillTint.swift): 48 by 15 points while it listens, works or speaks, and 40
+   by 12 at rest. --pt is one of those points here. Of its three mouths, --rest, --talk and --work
+   show the one for the moment. */
+.pill {
+  --pt: 2.6px;
+  --rest: 1;
+  --talk: 0;
+  --work: 0;
+  position: relative;
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: calc(48 * var(--pt));
+  height: calc(15 * var(--pt));
+  border-radius: 99px;
+  background: linear-gradient(
+    var(--lip-top, #eb9097),
+    var(--lip, #a95660),
+    var(--lip-low, #923c51)
+  );
+  box-shadow:
+    inset 0 calc(0.55 * var(--pt)) calc(0.6 * var(--pt)) rgb(255 255 255 / 0.5),
+    inset 0 0 0 calc(0.3 * var(--pt)) rgb(255 255 255 / 0.18),
+    0 calc(1 * var(--pt)) calc(2 * var(--pt)) rgb(0 0 0 / 0.14),
+    0 calc(3.5 * var(--pt)) calc(7 * var(--pt)) calc(-2 * var(--pt)) rgb(0 0 0 / 0.42);
+  scale: 0.833 0.8;
+  transition: scale 0.2s;
+}
+.mouth {
+  grid-area: 1 / 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: calc(2.9 * var(--pt));
+  width: 66%;
+  height: 22%;
+  border-radius: 99px;
+  background: var(--gum, #401320);
+  box-shadow:
+    0 calc(0.3 * var(--pt)) calc(0.3 * var(--pt)) rgb(255 255 255 / 0.36),
+    inset 0 calc(0.4 * var(--pt)) calc(0.6 * var(--pt)) rgb(0 0 0 / 0.3);
+  opacity: var(--rest);
+  transition: opacity 0.1s;
+}
+/* Half open, as the app holds it where motion is reduced. */
+.mouth.talk {
+  width: 44%;
+  height: 41%;
+  opacity: var(--talk);
+}
+.mouth.work {
+  width: 49%;
+  height: 50%;
+  opacity: var(--work);
+}
+.mouth b {
+  width: calc(2.4 * var(--pt));
+  height: calc(2.4 * var(--pt));
+  border-radius: 50%;
+  background: #fff;
+  opacity: 0.6;
+}
+.mouth b:nth-child(2) {
+  animation-delay: 0.16s !important;
+}
+.mouth b:nth-child(3) {
+  animation-delay: 0.32s !important;
+}
+
+.neeItem {
+  margin-left: auto;
+}
+.page .menuBar .neeItem {
+  width: 21px;
+  height: auto;
+  fill: currentColor;
+  fill-rule: evenodd;
+  stroke: none;
+}
+.neeItem path:not(.idle) {
+  display: none;
+}
+
+.field .caret {
+  order: -1;
+  height: 21px;
+  margin: 0 1px 0 0;
+}
+/* The answer takes the place of the dots. */
+.log > :is(.typing, .answer) {
+  grid-area: 3 / 1;
+}
+
+.notesFile {
+  display: flex;
+  justify-self: end;
+  align-items: center;
+  gap: 7px;
+  padding: 5px 10px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: light-dark(#fafafa, #333337);
+  font-size: 12px;
+  font-weight: 600;
+}
+.notesFile svg {
+  color: var(--accent);
+  width: 16px;
+  height: 16px;
+}
+.listening {
+  display: none;
+}
+.tour[data-step="1"] .listening {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  height: 21px;
+}
+.listening i {
+  width: 3px;
+  height: 100%;
+  border-radius: 2px;
+  background: var(--accent);
+  animation: level 0.35s ease-in-out infinite alternate;
+}
+@keyframes level {
+  from {
+    transform: scaleY(0.16);
+  }
+  to {
+    transform: scaleY(0.96);
+  }
+}
+@media (max-width: 380px) {
+  .chat {
+    font-size: 12.5px;
+    line-height: 1.36;
+  }
+  .log {
+    gap: 6px;
+    padding-inline: 12px;
+  }
+  .field {
+    margin: 0 10px 10px;
+    padding-inline: 11px;
+  }
+  .asked {
+    padding: 7px 10px;
+  }
+}
+
+.slides {
+  container-type: inline-size;
+  display: grid;
+  grid-template: 42px minmax(0, 1fr) / 118px minmax(0, 1fr);
+}
+.slides .titleBar {
+  grid-column: 1 / -1;
+  border-bottom: 0.5px solid var(--line);
+}
+.slideTools {
+  position: absolute;
+  right: 16px;
+  display: flex;
+  gap: 13px;
+  align-items: center;
+}
+.slideTools svg:first-child {
+  width: 17px;
+  height: 17px;
+}
+.thumbs {
+  display: grid;
+  align-content: start;
+  gap: 13px;
+  padding: 18px 12px 0 22px;
+  border-right: 0.5px solid var(--line);
+  font-size: 4px;
+  counter-reset: slide;
+}
+.thumbs li::before {
+  counter-increment: slide;
+  content: counter(slide);
+  position: absolute;
+  right: calc(100% + 8px);
+  top: 0;
+  color: var(--dim);
+  font-size: 10px;
+  font-weight: 600;
+}
+.thumbs .current {
+  outline: 2px solid #3883ed;
+  outline-offset: 2px;
+}
+.thumbs .cover {
+  justify-content: center;
+  background: radial-gradient(
+    circle at 98% 100%,
+    #9a384d 0 28%,
+    #d67181 28% 42%,
+    #f7bfbd 42% 52%,
+    #fff5ee 52%
+  );
+}
+.cover strong {
+  max-width: 55%;
+}
+.thumbs .breakdown {
+  justify-content: center;
+}
+.breakdown i {
+  width: 5.6em;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background:
+    radial-gradient(circle, #fff 0 38%, transparent 40%),
+    conic-gradient(#af4259 52%, #e696a2 52% 80%, #f7d7ce 80%);
+}
+.breakdown i:after {
+  content: "";
+  position: absolute;
+  left: 47%;
+  top: 35%;
+  width: 40%;
+  height: 0.65em;
+  border-radius: 1em;
+  background: #9c9698;
+  box-shadow:
+    0 1.65em #ddd6d7,
+    0 3.3em #ddd6d7;
+}
+.canvas {
+  display: grid;
+  place-items: center;
+  container-type: size;
+  background: light-dark(#eaeaec, #202023);
+}
+.slide,
+.thumbs li {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  aspect-ratio: 16/9;
+  padding: 1.05em 1.4em;
+  border-radius: 3px;
+  color: #30252a;
+  background: #fff;
+  box-shadow:
+    0 0 0 0.5px #0002,
+    0 5px 12px -5px #0004;
+}
+.slide {
+  width: min(91cqw, 155cqh);
+  font-size: min(4.4cqw, 7.5cqh);
+}
+.slides strong {
+  font-size: 1.18em;
+  line-height: 1.25;
+  letter-spacing: -0.025em;
+}
+.chart {
+  display: flex;
+  flex: 1;
+  margin: 1em 0 1.18em;
+  padding-inline: 0.6em;
+  align-items: end;
+  justify-content: space-between;
+  background: linear-gradient(#efe9e9 0.055em, transparent 0.055em) 0 0 / 100% 33.333%;
+  border-bottom: 0.06em solid #cfc6c9;
+}
+.chart i {
+  position: relative;
+  height: var(--level);
+  width: 18%;
+  background: #f6d2cd;
+  border-radius: 0.28em 0.28em 0 0;
+  transform-origin: bottom;
+}
+.chart i:nth-child(2) {
+  background: #edabb0;
+}
+.chart i:nth-child(3) {
+  background: #da7888;
+}
+.chart i:last-child {
+  background: #a53f58;
+}
+.chart span {
+  position: absolute;
+  top: calc(100% + 0.4em);
+  left: 50%;
+  translate: -50% 0;
+  color: #605256;
+  font: 600 0.68em/1.2 var(--system);
+}
+
+@container (max-width: 470px) {
+  .thumbs {
+    display: none;
+  }
+  .canvas {
+    grid-column: 1/-1;
+  }
+}
+@container (max-width: 305px) {
+  .slideTools svg:first-child {
+    display: none;
+  }
+  .slides .titleBar b {
+    font-size: 12px;
+    padding-left: 18px;
+  }
+}
+/* What the voice says. The app only speaks; the bubble is how a picture without sound shows it. */
+.says {
+  position: relative;
+  max-width: calc(100% - 24px);
+  padding: 11px 22px;
+  border-radius: 23px;
+  background: light-dark(#fff, #3d3d41);
+  filter: drop-shadow(0 0 0.5px rgb(0 0 0 / 0.45)) drop-shadow(0 12px 16px rgb(0 0 0 / 0.12));
+  color: light-dark(#1d1d1f, #f5f5f7);
+  font: 600 15px/1.5 var(--system);
+  text-align: center;
+  user-select: none;
+}
+.says::after {
+  content: "";
+  position: absolute;
+  top: calc(100% - 0.5px);
+  left: 50%;
+  width: 22px;
+  height: 10px;
+  background: inherit;
+  clip-path: path("M0 0C6 0 8 10 11 10S16 0 22 0Z");
+  translate: -50% 0;
+}
+.says b {
+  font-weight: inherit;
+}
+@media (max-width: 374px) {
+  .says {
+    padding: 9px 11px;
+    font-size: 13px;
+  }
+}
+.says span {
+  white-space: nowrap;
+}
+.says small {
+  display: block;
+  font-size: 12.5px;
+  font-weight: 500;
+  opacity: 0.66;
+}
+
+/* The app's Pill & voice page: the pill in its color, the five colors, and the voices. */
+.voices .pill {
+  --pt: 1.6px;
+  margin: 4px auto 10px;
+  scale: 1;
+}
+.voices[data-playing] .pill {
+  --rest: 0;
+  --talk: 1;
+}
+.swatches {
+  display: flex;
+  justify-content: center;
+  gap: 10px;
+  margin-bottom: 16px;
+}
+.swatches i {
+  --tint: #ffb3cc;
+  width: 24px;
+  height: 24px;
+  border: 2px solid transparent;
+  border-radius: 50%;
+  background: var(--tint) padding-box;
+  background-clip: content-box;
+  padding: 1.5px;
+}
+.swatches i:nth-child(2) {
+  --tint: #d48596;
+}
+.swatches i:nth-child(3) {
+  --tint: #a95660;
+  border-color: light-dark(rgb(0 0 0 / 0.72), rgb(255 255 255 / 0.8));
+}
+.swatches i:nth-child(4) {
+  --tint: #a66ca7;
+}
+.swatches i:nth-child(5) {
+  --tint: #a281ee;
+}
+.radio {
+  width: 16px;
+  height: 16px;
+  border: 1.6px solid var(--dim);
+  border-radius: 50%;
+}
+.radio.on {
+  border-color: var(--accent);
+  background: radial-gradient(circle, var(--accent) 4px, transparent 4.6px);
+}
+.page .voices button {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  margin-right: -5px;
+  border-radius: 50%;
+  color: var(--accent);
+  background: light-dark(#fff, rgb(255 255 255 / 0.12));
+  box-shadow:
+    0 0 0 0.5px light-dark(rgb(0 0 0 / 0.12), rgb(255 255 255 / 0.12)),
+    0 1px 3px light-dark(rgb(0 0 0 / 0.12), rgb(0 0 0 / 0.35));
+  transition:
+    background-color 0.15s,
+    color 0.15s;
+}
+/* A finger needs more room than the drawing takes. */
+.voices button::after {
+  content: "";
+  position: absolute;
+  inset: -8px;
+}
+.page .voices button:hover,
+.page .voices button[aria-pressed="true"] {
+  color: var(--on-accent);
+  background: var(--accent);
+}
+.voices button svg {
+  width: 14px;
+  height: 14px;
+}
+.voices button[aria-pressed="true"] svg:first-child,
+.voices button[aria-pressed="false"] svg:nth-child(2) {
+  display: none;
+}
+.failed {
+  padding: 10px 26px 0;
+  font-size: 12px;
+  color: var(--dim);
+}
+.failed:empty {
+  display: none;
+}
+
+/* A page of text in another app, its middle sentence selected. */
+.article strong {
+  display: block;
+  padding: 0 28px;
+  font-size: 19px;
+  font-weight: 700;
+}
+.article p {
+  padding: 10px 28px 30px;
+  font-size: 15px;
+  line-height: 1.95;
+}
+.article mark {
+  padding: 0.26em 0;
+  color: inherit;
+  background: linear-gradient(light-dark(#dcdce1, #5a5a60) 0 0) 0 0 / 100% 100% no-repeat;
+}
+
+/* The app's dictionary. */
+.words {
+  min-height: 302px;
+}
+.words > p {
+  padding: 0 26px 7px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--dim);
+}
+.words .rows {
+  overflow: hidden;
+}
+.words li {
+  height: 50px;
+  overflow: hidden;
+}
+/* Its line goes out of sight while the word above it is not there yet. */
+.words li + li {
+  margin-top: -1px;
+}
+.words small {
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--dim);
+}
+.words b small {
+  display: block;
+}
+.words li svg {
+  width: 15px;
+  height: 15px;
+  color: var(--dim);
+}
+.words .add {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 14px 26px 6px;
+  font-size: 13px;
+  color: var(--accent);
+}
+.add svg {
+  width: 13px;
+  height: 13px;
+  stroke-width: 2.6;
+}

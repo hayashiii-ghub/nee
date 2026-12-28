@@ -1,0 +1,1122 @@
+.page .button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 46px;
+  padding: 0 24px;
+  border-radius: 999px;
+  font-size: 16px;
+  font-weight: 600;
+}
+.page .button.small {
+  min-height: 30px;
+  gap: 6px;
+  padding: 0 13px;
+  font-size: 13px;
+}
+.page .button.small svg {
+  width: 14px;
+  height: 14px;
+  stroke-width: 2.1;
+}
+
+.masthead {
+  position: sticky;
+  top: 0;
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  height: var(--header-height);
+  padding-inline: var(--side);
+  background: var(--canvas);
+}
+@supports (backdrop-filter: blur(1px)) {
+  @media not (prefers-reduced-transparency: reduce) {
+    .masthead {
+      background: color-mix(in srgb, var(--canvas) 78%, transparent);
+      backdrop-filter: saturate(150%) blur(18px);
+    }
+  }
+}
+/* The app's wordmark, with its dot at the size and place the app gives it. */
+.wordmark {
+  position: relative;
+  aspect-ratio: 36 / 24;
+}
+.wordmark::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: currentColor;
+  mask: url("/nee/nee-wordmark.svg") center / 100% auto no-repeat;
+}
+.wordmark::after {
+  content: "";
+  position: absolute;
+  top: 61.3%;
+  left: 101.6%;
+  width: 10%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: #d46b78;
+  translate: 0 -50%;
+}
+.brand {
+  display: flex;
+  align-items: center;
+  min-width: 44px;
+  min-height: 44px;
+  margin-inline-end: auto;
+  border-radius: 10px;
+}
+.brand img {
+  /* The mouth sits at 65% in the square favicon. Center it in the toolbar. */
+  translate: 0 -15%;
+}
+body:not([data-compact-download]) .masthead .button:not(:focus-visible) {
+  display: none;
+}
+.languageSwitch {
+  display: flex;
+  padding: 2px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--fg) 6%, transparent);
+  box-shadow:
+    inset 0 1px 2px rgb(0 0 0 / 0.07),
+    inset 0 0 0 0.5px var(--hairline);
+}
+.page .languageSwitch button {
+  position: relative;
+  min-width: 38px;
+  height: 26px;
+  padding: 0 10px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 600;
+}
+/* Keep touch targets larger than their visible capsule without moving the header. */
+@media (pointer: coarse) {
+  .page .languageSwitch button {
+    min-width: 44px;
+  }
+  .masthead .button {
+    position: relative;
+  }
+  .masthead .button::before,
+  .languageSwitch button::before {
+    content: "";
+    position: absolute;
+    inset: -9px 0;
+  }
+}
+.hero {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: clamp(32px, 6svh, 78px) 20px clamp(44px, 6.8svh, 82px);
+  text-align: center;
+}
+/* The icon's light tile needs its shadow to stand out from a light page, as it does in the Dock. */
+.appIcon {
+  display: block;
+  height: auto;
+  filter: drop-shadow(0 1px 1px #131e381f) drop-shadow(0 5px 5px #14254a0c)
+    drop-shadow(0 14px 18px light-dark(#1423421f, #0006));
+}
+.heroLead {
+  margin-bottom: clamp(8px, 0.9vw, 12px);
+  color: var(--muted);
+  font-size: clamp(15px, 4.2vw, 25px);
+  font-weight: 650;
+  line-height: 1.4;
+  text-wrap: balance;
+}
+.heroLead:lang(ja) {
+  font-feature-settings: "palt";
+  letter-spacing: 0.025em;
+}
+.page :is(h1, h2) span {
+  white-space: nowrap;
+}
+.heroLead + h1 span {
+  display: block;
+}
+.hero h1 {
+  font-size: clamp(36px, 11.3vw, 66px);
+  line-height: 1.14;
+  letter-spacing: -0.02em;
+}
+/* Proportional metrics even out the gaps full-width kana leave at this size; the tracking then
+   opens them all by the same amount. */
+.page:lang(ja) :is(h1, h2) {
+  font-feature-settings: "palt";
+  letter-spacing: 0.018em;
+}
+.hero:lang(ja) h1 {
+  font-size: clamp(27px, 8.5vw, 56px);
+  line-height: 1.32;
+}
+/* Leave enough of the demo in view for autoplay on short laptop screens. */
+@media (min-width: 760px) and (max-height: 759px) {
+  .hero {
+    padding-block: 24px 32px;
+  }
+}
+.requirement {
+  margin-top: 15px;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+/* The Mac's screen under the hero; its steps play by themselves (client.ts). */
+.tour {
+  width: min(100% - 2 * var(--pad), var(--width));
+  margin: 0 auto var(--apart);
+}
+.desk,
+.art,
+.wide {
+  position: relative;
+  border-radius: clamp(24px, 2.6vw, 32px);
+  background: var(--surface);
+  overflow: hidden;
+}
+/* A phone's menu bar has room for the app's name and the icons. */
+@media (max-width: 759px) {
+  .front > span,
+  .clock > span {
+    display: none;
+  }
+}
+/* The pill sits at the middle of the screen's bottom edge, as on the Mac, and what it says is above
+   it. A narrow page shows one window at a time: the AI's while you ask, and yours while it works. */
+.windows {
+  display: grid;
+  grid-template: 236px 62px / minmax(0, 1fr);
+  justify-items: center;
+  gap: 24px;
+  padding: 16px 20px 106px;
+}
+.windows > .window {
+  grid-area: 1 / 1;
+  width: min(100%, 430px);
+  height: 100%;
+}
+.windows > .keys {
+  grid-area: 2 / 1;
+}
+.voice button {
+  position: relative;
+  display: grid;
+  place-items: center;
+  min-height: 44px;
+  border-radius: 99px;
+  cursor: pointer;
+}
+.voice .playMark {
+  position: absolute;
+  right: -6px;
+  bottom: -3px;
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  color: var(--accent);
+  background: var(--canvas);
+  box-shadow:
+    0 0 0 0.5px var(--hairline),
+    0 3px 8px #0002;
+  transition: transform 0.18s;
+}
+.voice button:hover .playMark {
+  transform: scale(1.1);
+}
+.voice button:active .playMark {
+  transform: scale(0.94);
+}
+.voice button[aria-pressed="true"] .playMark {
+  color: var(--on-accent);
+  background: var(--accent);
+}
+.voice button[aria-pressed="true"] svg:first-child,
+.voice button[aria-pressed="false"] svg:last-child {
+  display: none;
+}
+.voice .failed:not(:empty) {
+  position: absolute;
+  inset: auto 12px 64px;
+  padding: 10px;
+  text-align: center;
+  color: var(--fg);
+  background: var(--canvas);
+  border-radius: 14px;
+}
+
+.voice {
+  position: absolute;
+  inset: auto 0 26px;
+  display: grid;
+  justify-items: center;
+  gap: 20px;
+}
+@media (max-width: 999px) {
+  .tour[data-step]:not([data-step="4"]) .slides,
+  .tour:not([data-step]) .chat,
+  .tour[data-step="4"] .chat {
+    visibility: hidden;
+    opacity: 0;
+    scale: 0.94;
+    transition-duration: 0.16s;
+  }
+  /* Your words are seen to go before the AI's window makes way for yours. */
+  .tour[data-step="4"] .chat {
+    transition-delay: 1s;
+  }
+  .tour[data-step="4"] .slides {
+    transition-delay: 1.14s;
+  }
+}
+@media (min-width: 1000px) {
+  .windows {
+    grid-template: 244px 92px / minmax(0, 1.7fr) minmax(0, 1fr);
+    gap: 24px 44px;
+    padding: 30px 6.4% 186px;
+  }
+  .windows > .window {
+    width: 100%;
+  }
+  .windows > .slides {
+    grid-row: 1 / 3;
+  }
+  .windows > .chat {
+    grid-column: 2;
+  }
+  .windows > .keys {
+    grid-area: 2 / 2;
+    align-self: center;
+    zoom: 1.2;
+  }
+  .voice {
+    bottom: 34px;
+  }
+  .says br {
+    display: none;
+  }
+  .voice .pill {
+    --pt: 3.2px;
+  }
+}
+
+/* The story: 0 you turn to the AI, 1 you hold ⌥N and talk, 2 you let go and nee. writes it down,
+   3 your words are in the field, 4 the AI works while you go back to your slides, then no mark:
+   the mouth tells you it is done. */
+.windows > .keys,
+.says,
+.answer {
+  transition:
+    opacity 0.3s,
+    visibility 0.3s;
+}
+.tour[data-step] .says,
+.tour[data-step]:not([data-step="4"]) .asked,
+.tour[data-step] .answer,
+.tour:not([data-step="0"], [data-step="1"], [data-step="2"]) .keys {
+  visibility: hidden;
+  opacity: 0;
+  transition-duration: 0.16s;
+}
+.tour:not([data-step="3"]) .typed,
+.tour:is([data-step="1"], [data-step="3"]) .hint,
+.tour[data-step="1"] .field .caret,
+.tour:is([data-step="4"], :not([data-step])) .field .caret,
+.tour[data-step]:not([data-step="4"]) .front :is(b:not([data-agent]), span),
+.tour:is([data-step="4"], :not([data-step])) .front [data-agent] {
+  display: none;
+}
+/* The window that is not in front has gray lights. */
+.tour[data-step]:not([data-step="4"]) .slides,
+.tour:is([data-step="4"], :not([data-step])) .chat {
+  --red: light-dark(#d5d5d9, #55555b);
+  --yellow: light-dark(#d5d5d9, #55555b);
+  --green: light-dark(#d5d5d9, #55555b);
+}
+.tour[data-step="1"] .keys kbd {
+  --fill: 100%;
+  color: var(--canvas);
+  box-shadow: var(--down);
+  translate: 0 1.5px;
+}
+.tour:is([data-step="1"], :not([data-step])) .voice .pill,
+:is(.keysArt, .readArt, .device) .pill {
+  --rest: 0;
+  --talk: 1;
+  scale: 1;
+}
+.tour[data-step="2"] .voice .pill {
+  --rest: 0;
+  --work: 1;
+  scale: 1;
+}
+.tour[data-step="1"] .neeItem .recording,
+.tour[data-step="2"] .neeItem .transcribing,
+:is(.tour:not([data-step]), .device) .neeItem .reading {
+  display: inline;
+}
+.tour:is([data-step="1"], [data-step="2"], :not([data-step])) .neeItem .idle,
+.device .neeItem .idle {
+  display: none;
+}
+.tour[data-step="3"] .field .caret {
+  order: 1;
+  margin-left: 1px;
+}
+.tour[data-seen] .field .caret {
+  animation: blink 1.06s steps(1) infinite;
+}
+.tour[data-step="4"] .asked,
+.tour[data-seen]:not([data-step]) :is(.answer, .says) {
+  animation: rise 0.4s both;
+}
+.tour[data-step="4"] .typing {
+  visibility: visible;
+}
+:is(.tour[data-step="4"] .typing, .tour[data-step="2"] .work, .keysArt[data-seen] .work) > * {
+  animation: think 1.2s infinite both;
+}
+.typing i:nth-child(2) {
+  animation-delay: 0.2s !important;
+}
+.typing i:nth-child(3) {
+  animation-delay: 0.4s !important;
+}
+/* In the meantime you finish the last bar of your chart. */
+.tour[data-step]:not([data-step="4"]) .chart i:last-child {
+  transform: scaleY(0);
+}
+.tour[data-step="4"] .chart i:last-child {
+  animation: grow 0.8s 1.6s both;
+}
+.tour[data-seen]:is([data-step="1"], :not([data-step])) .talk,
+:is(.keysArt, .readArt, .device)[data-seen] .talk,
+.voice[data-playing] .talk,
+.voices[data-playing] .talk {
+  animation: talk 0.945s linear infinite;
+}
+/* Below the stage: what it does, the Mac your voice stays on, the dictionary, and when the AI speaks. */
+.part {
+  width: min(100% - 2 * var(--pad), var(--width));
+  margin: 0 auto var(--apart);
+}
+.part h2 {
+  font-size: clamp(27px, 7.6vw, 48px);
+  line-height: 1.2;
+  letter-spacing: -0.015em;
+}
+.part:lang(ja) h2 {
+  font-size: clamp(22px, 6.5vw, 40px);
+  line-height: 1.5;
+}
+@media (min-width: 680px) {
+  .part h2 {
+    font-size: clamp(36px, 4vw, 48px);
+  }
+  .part:lang(ja) h2 {
+    font-size: clamp(30px, 3.4vw, 40px);
+  }
+}
+.part h2 + p {
+  margin-top: clamp(16px, 1.8vw, 24px);
+  font-size: clamp(16px, 1.4vw, 18px);
+  line-height: 1.75;
+  color: var(--muted);
+}
+/* With keep-all, Japanese breaks only after punctuation and where the copy allows it (render.ts);
+   balance then picks the break that evens out the lines. */
+.part h2 + p,
+.tile h3,
+.group li > span {
+  text-wrap: balance;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+
+/* A wide picture and a narrow one in each row, crossing over in the second. */
+.tiles {
+  display: grid;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  gap: clamp(48px, 5.4vw, 80px) 28px;
+}
+.tile {
+  container-type: inline-size;
+  grid-column: span 5;
+}
+.tile:is(:first-child, :last-child) {
+  grid-column: span 7;
+}
+.tile h3 {
+  margin-top: clamp(17px, 1.7vw, 24px);
+  font-size: 17px;
+  font-weight: 600;
+  line-height: 1.7;
+  text-align: center;
+}
+/* Inline, so the key breaks with its words instead of standing alone at the end of a line. */
+.page h3 kbd {
+  margin: 0 0.16em;
+  padding: 0.06em 0.4em;
+  border-radius: 6px;
+  font-size: 0.88em;
+  vertical-align: 0.04em;
+  background: var(--surface);
+  box-shadow:
+    inset 0 0 0 0.5px var(--hairline),
+    0 1px 0 var(--hairline);
+}
+.art {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  place-items: center;
+  height: 392px;
+  background:
+    radial-gradient(ellipse 75% 82% at 28% -8%, light-dark(#ffffffd9, #ffffff0f), transparent),
+    linear-gradient(145deg, light-dark(#f5f6f8, #2c2d31), light-dark(#e9ebef, #1c1d21));
+  box-shadow: inset 0 0 0 0.5px light-dark(#19254308, #ffffff0a);
+}
+/* The keys held down, and the mouth that listens. */
+.keysArt {
+  align-content: center;
+  gap: 52px;
+}
+.keysArt .pill {
+  --pt: 3.2px;
+}
+.page .keysArt .keys {
+  --fill: 100%;
+  zoom: 1.7;
+}
+.page .keysArt kbd {
+  color: var(--canvas);
+  box-shadow: var(--down);
+}
+.readArt {
+  align-content: center;
+  gap: 28px;
+}
+.readArt .window {
+  width: min(430px, 100% - 40px);
+}
+@container (max-width: 440px) {
+  .page .keysArt .keys {
+    zoom: 1.4;
+  }
+  .art .panel {
+    zoom: 0.88;
+  }
+}
+/* The smallest phones, and two tiles side by side on a narrow screen. */
+@container (max-width: 325px) {
+  .page .keysArt .keys {
+    zoom: 1.2;
+  }
+  .page .art .panel {
+    zoom: 0.74;
+  }
+  .page .article :is(strong, p) {
+    padding-inline: 20px;
+  }
+  .page .article p {
+    font-size: 14px;
+    line-height: 1.8;
+  }
+}
+/* One whole Mac, with room around it. */
+.wide {
+  padding: clamp(40px, 6.4vw, 88px) clamp(16px, 4vw, 56px) clamp(40px, 5.4vw, 72px);
+  text-align: center;
+  background: radial-gradient(
+    ellipse 70% 55% at 50% 65%,
+    color-mix(in srgb, var(--accent) 10%, var(--surface)),
+    var(--surface)
+  );
+}
+.wide h2 + p {
+  max-width: 38em;
+  margin-inline: auto;
+}
+/* A picture of the laptop with its screen cut out, laid over what the screen shows. The insets are
+   where the picture has its screen, less a sliver that hides behind the bezel. */
+.device {
+  container-type: inline-size;
+  position: relative;
+  width: min(100%, 780px);
+  margin: clamp(40px, 5vw, 68px) auto 0;
+}
+.device img {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: auto;
+}
+.wall {
+  position: absolute;
+  inset: 3.4% 6.1% 7.5%;
+  overflow: hidden;
+  background: light-dark(#ececef, #131315);
+}
+.wall .menuBar {
+  zoom: 0.8;
+}
+.wall .pill {
+  --pt: max(1.5px, 0.34cqw);
+  position: absolute;
+  bottom: 7%;
+  left: 50%;
+  translate: -50% 0;
+}
+/* The voice spreads from the mouth and ends at the edge of the screen. */
+.waves i {
+  position: absolute;
+  bottom: calc(7% + 1cqw);
+  left: 50%;
+  width: 104cqw;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: radial-gradient(
+    closest-side,
+    transparent 72%,
+    light-dark(rgb(0 0 0 / 0.09), rgb(255 255 255 / 0.2)) 99%,
+    transparent
+  );
+  translate: -50% 50%;
+  scale: 0.3;
+}
+.waves i:nth-child(2) {
+  scale: 0.52;
+  opacity: 0.7;
+}
+.waves i:nth-child(3) {
+  scale: 0.74;
+  opacity: 0.45;
+}
+.waves i:nth-child(4) {
+  opacity: 0.2;
+}
+.library {
+  display: grid;
+  grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+  align-items: center;
+  gap: clamp(40px, 5vw, 76px);
+}
+@media (max-width: 679px) {
+  .library .panel {
+    zoom: 0.88;
+  }
+}
+.safety {
+  text-align: center;
+}
+/* A grouped list as in System Settings, each row led by its symbol. */
+.group {
+  --inset: 22px;
+  --gap: 18px;
+  --symbol-size: 24px;
+  width: min(100%, 580px);
+  margin: clamp(32px, 4vw, 56px) auto 0;
+  padding-block: 8px;
+  border-radius: 24px;
+  background: var(--surface);
+  box-shadow: inset 0 0 0 0.5px var(--hairline);
+  text-align: start;
+}
+.group li {
+  font-size: 16px;
+  font-weight: 500;
+  line-height: 1.6;
+}
+.group li:not(.help),
+.group .help a {
+  display: flex;
+  align-items: center;
+  gap: var(--gap);
+  min-height: 78px;
+  padding: 14px var(--inset);
+}
+/* The rule between rows starts at the text, as macOS draws it. */
+.group li + li {
+  background: linear-gradient(var(--hairline), var(--hairline))
+    calc(var(--inset) + var(--symbol-size) + var(--gap)) 0 / 100% 1px no-repeat;
+}
+.page .group .solid {
+  flex: none;
+  width: var(--symbol-size);
+  height: var(--symbol-size);
+  color: color-mix(in srgb, var(--accent) 56%, var(--fg));
+  fill: currentColor;
+  fill-rule: evenodd;
+  stroke: none;
+}
+
+.group .help a {
+  border-radius: 0 0 20px 20px;
+  outline-offset: -3px;
+}
+.group .help a:is(:hover, :focus-visible) {
+  background-color: color-mix(in srgb, var(--fg) 5%, transparent);
+}
+.group .help small {
+  display: block;
+  text-wrap: balance;
+  color: color-mix(in srgb, var(--muted) 80%, var(--fg));
+  font-size: 13px;
+  font-weight: 400;
+}
+.group .help svg:last-child {
+  flex: none;
+  margin-inline-start: auto;
+  color: var(--muted);
+  stroke-width: 2.4;
+}
+
+.footer {
+  display: grid;
+  justify-items: start;
+  gap: 8px 32px;
+  width: min(100% - 2 * var(--pad), var(--width));
+  margin-inline: auto;
+  padding: 24px 0 44px;
+  border-top: 1px solid var(--hairline);
+  font-size: 14px;
+}
+.related,
+.footerLinks {
+  display: flex;
+  gap: clamp(16px, 3vw, 26px);
+}
+.related {
+  font-weight: 500;
+  color: var(--muted);
+}
+.related img {
+  display: block;
+}
+.related a,
+.footerLinks a {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  border-radius: 6px;
+}
+.related a[aria-current],
+.footer a:is(:hover, :focus-visible) {
+  color: var(--fg);
+}
+.footer a:is(:hover, :focus-visible) {
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+@media (min-width: 600px) {
+  .footer {
+    grid-template-columns: 1fr auto;
+  }
+}
+
+/* Each picture loops while it is in view (client.ts): "play" runs it and "wait" holds it. Without a
+   mark it shows the frame the loop rests on longest. Neighbors start apart, so that one moves while
+   the other rests. */
+[data-seen] {
+  --loop: 7s;
+  --late: 0s;
+}
+.tile:nth-child(even) > [data-seen] {
+  --late: 1.5s;
+}
+[data-seen="wait"] *,
+[data-seen="wait"] *::before,
+[data-seen="wait"] *::after {
+  animation-play-state: paused !important;
+}
+.connectArt[data-seen] .switch > .state:not(.on) {
+  animation: press var(--loop) infinite both;
+}
+.connectArt[data-seen] .spin {
+  animation: whirl var(--loop) linear infinite both;
+}
+.connectArt[data-seen] .switch > .on {
+  animation: connect var(--loop) infinite both;
+}
+.keysArt[data-seen] kbd {
+  animation: held var(--loop) infinite both;
+}
+.keysArt[data-seen] .pill {
+  animation: listens var(--loop) infinite both;
+}
+/* The pill takes each color in turn; the ring in the row of colors moves along with it. */
+.voicesArt[data-seen] .pill {
+  --lip-top: color-mix(in srgb, var(--lip), #fff 26%);
+  --lip-low: color-mix(in srgb, var(--lip), #000 15%);
+  --gum: color-mix(in srgb, var(--lip), #000 55%);
+  animation: tints var(--loop) infinite;
+}
+.voicesArt[data-seen] .swatches i {
+  animation: chosen var(--loop) infinite;
+}
+.voicesArt[data-seen] .swatches i:nth-child(4) {
+  animation-delay: calc(var(--loop) * -0.8);
+}
+.voicesArt[data-seen] .swatches i:nth-child(5) {
+  animation-delay: calc(var(--loop) * -0.6);
+}
+.voicesArt[data-seen] .swatches i:nth-child(1) {
+  animation-delay: calc(var(--loop) * -0.4);
+}
+.voicesArt[data-seen] .swatches i:nth-child(2) {
+  animation-delay: calc(var(--loop) * -0.2);
+}
+.readArt[data-seen] mark {
+  animation: select var(--loop) var(--late) infinite both;
+}
+.readArt[data-seen] .pill {
+  animation: speaks var(--loop) var(--late) infinite both;
+}
+.device[data-seen] .waves i {
+  animation: spread 4.8s linear infinite;
+}
+.device[data-seen] .waves i:nth-child(2) {
+  animation-delay: -1.2s;
+}
+.device[data-seen] .waves i:nth-child(3) {
+  animation-delay: -2.4s;
+}
+.device[data-seen] .waves i:nth-child(4) {
+  animation-delay: -3.6s;
+}
+.wordsArt[data-seen] li:first-child {
+  animation: add var(--loop) infinite both;
+}
+@media (max-width: 999px) {
+  .tiles {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .tile:is(.tile, :first-child, :last-child) {
+    grid-column: auto;
+  }
+  .library {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .library > :first-child {
+    text-align: center;
+  }
+}
+@media (max-width: 679px) {
+  .tiles {
+    grid-template-columns: minmax(0, 1fr);
+    width: min(100%, 460px);
+    margin-inline: auto;
+  }
+  .art:not(.readArt) {
+    height: 330px;
+  }
+  .wall .menuBar {
+    zoom: 0.62;
+  }
+}
+@media (max-width: 580px) {
+  .hero {
+    padding-block: clamp(28px, 4.8svh, 46px) clamp(36px, 5svh, 52px);
+  }
+  .page {
+    font-size: 16px;
+  }
+  .masthead {
+    gap: 8px;
+  }
+  .masthead .button.small svg {
+    display: none;
+  }
+}
+/* The smallest phones. */
+@media (max-width: 374px) {
+  .masthead {
+    gap: 6px;
+  }
+  .masthead .button.small {
+    font-size: 12px;
+    padding-inline: 9px;
+  }
+  .group {
+    --inset: 16px;
+    --gap: 12px;
+  }
+  .group li {
+    font-size: 15px;
+  }
+  .group .help small:lang(ja) {
+    font-size: 12px;
+    font-feature-settings: "palt";
+  }
+  .menuBar {
+    gap: 10px;
+    padding-inline: 14px;
+  }
+  .windows {
+    padding-inline: 14px;
+  }
+  .library .panel {
+    zoom: 0.74;
+  }
+}
+@keyframes think {
+  30% {
+    opacity: 0.8;
+    translate: 0 -2px;
+  }
+  60% {
+    opacity: 0.35;
+    translate: 0 0;
+  }
+}
+@keyframes rise {
+  from {
+    opacity: 0;
+    translate: 0 10px;
+  }
+}
+@keyframes press {
+  0%,
+  6%,
+  10%,
+  12%,
+  98%,
+  100% {
+    opacity: 1;
+    scale: 1;
+  }
+  8% {
+    scale: 0.9;
+  }
+  14%,
+  96% {
+    opacity: 0;
+    scale: 1;
+  }
+}
+@keyframes whirl {
+  0%,
+  12% {
+    opacity: 0;
+    rotate: 0turn;
+  }
+  14%,
+  24% {
+    opacity: 1;
+  }
+  26%,
+  100% {
+    opacity: 0;
+    rotate: 1.6turn;
+  }
+}
+@keyframes connect {
+  0%,
+  26%,
+  96%,
+  100% {
+    opacity: 0;
+  }
+  29%,
+  94% {
+    opacity: 1;
+  }
+}
+@keyframes blink {
+  50% {
+    opacity: 0;
+  }
+}
+/* The app's own movement of the mouth in its settings, a level every 105 milliseconds. */
+@keyframes talk {
+  0%,
+  100% {
+    width: 51%;
+    height: 28.5%;
+  }
+  11.1% {
+    width: 37%;
+    height: 54%;
+  }
+  22.2% {
+    width: 49.7%;
+    height: 31%;
+  }
+  33.3% {
+    width: 53.5%;
+    height: 24%;
+  }
+  44.4% {
+    width: 40%;
+    height: 48%;
+  }
+  55.6% {
+    width: 34%;
+    height: 59%;
+  }
+  66.7% {
+    width: 52%;
+    height: 26%;
+  }
+  77.8% {
+    width: 54.3%;
+    height: 22.5%;
+  }
+  88.9% {
+    width: 54.8%;
+    height: 21.7%;
+  }
+}
+@keyframes grow {
+  from {
+    transform: scaleY(0);
+  }
+}
+@keyframes held {
+  0%,
+  6%,
+  65%,
+  100% {
+    background-size:
+      100% 0%,
+      auto;
+    box-shadow: var(--rest);
+    color: light-dark(#2b2b2e, #e9e9ec);
+    translate: 0 0;
+  }
+  8%,
+  62% {
+    background-size:
+      100% 100%,
+      auto;
+    box-shadow: var(--down);
+    color: var(--canvas);
+    translate: 0 1.5px;
+  }
+}
+@keyframes listens {
+  0%,
+  6%,
+  79%,
+  100% {
+    --rest: 1;
+    --talk: 0;
+    --work: 0;
+    scale: 0.833 0.8;
+  }
+  9%,
+  62% {
+    --rest: 0;
+    --talk: 1;
+    --work: 0;
+    scale: 1;
+  }
+  65%,
+  76% {
+    --rest: 0;
+    --talk: 0;
+    --work: 1;
+    scale: 1;
+  }
+}
+@keyframes speaks {
+  0%,
+  25%,
+  94%,
+  100% {
+    --rest: 1;
+    --talk: 0;
+    scale: 0.833 0.8;
+  }
+  28%,
+  91% {
+    --rest: 0;
+    --talk: 1;
+    scale: 1;
+  }
+}
+@keyframes select {
+  0%,
+  6%,
+  95.1%,
+  100% {
+    background-size: 0% 100%;
+  }
+  21%,
+  95% {
+    background-size: 100% 100%;
+  }
+}
+@keyframes tints {
+  0%,
+  19.9%,
+  100% {
+    --lip: #a95660;
+  }
+  20%,
+  39.9% {
+    --lip: #a66ca7;
+  }
+  40%,
+  59.9% {
+    --lip: #a281ee;
+  }
+  60%,
+  79.9% {
+    --lip: #ffb3cc;
+  }
+  80%,
+  99.9% {
+    --lip: #d48596;
+  }
+}
+@keyframes chosen {
+  0%,
+  19.9% {
+    border-color: light-dark(rgb(0 0 0 / 0.72), rgb(255 255 255 / 0.8));
+  }
+  20%,
+  100% {
+    border-color: transparent;
+  }
+}
+@keyframes add {
+  0%,
+  14% {
+    height: 0;
+    opacity: 0;
+  }
+  19%,
+  93% {
+    height: 50px;
+    opacity: 1;
+  }
+  97%,
+  100% {
+    height: 0;
+    opacity: 0;
+  }
+}
+@keyframes spread {
+  0% {
+    opacity: 0;
+    scale: 0.1;
+  }
+  12% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    scale: 1;
+  }
+}
