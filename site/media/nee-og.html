@@ -12,39 +12,43 @@
       html {
         color-scheme: light;
       }
+      body,
+      .page {
+        background: transparent;
+      }
       .page {
         display: grid;
         place-items: center;
         align-content: center;
-        gap: 66px;
+        gap: 67px;
         width: 100vw;
         height: 100vh;
         overflow: hidden;
-        background: #f5f5f7;
         color: #1d1d1f;
       }
-      .app {
-        width: 172px;
-        height: 172px;
-        filter: drop-shadow(0 6px 10px #1519221c) drop-shadow(0 1px 2px #15192212);
+      .product {
+        width: 177px;
+        height: 177px;
+        /* Center the mouth, which sits below the center of the SVG viewBox. */
+        transform: translateY(-15%);
       }
       .page h1 {
-        font-size: 86px;
-        letter-spacing: -0.048em;
-        font-weight: 740;
+        font-size: 84px;
+        letter-spacing: -0.04em;
+        font-weight: 700;
         line-height: 1.18;
         white-space: nowrap;
       }
       .page h1:lang(ja) {
         font-size: 82px;
-        letter-spacing: -0.034em;
-        font-weight: 750;
+        letter-spacing: -0.012em;
+        font-weight: 700;
         font-feature-settings: "palt";
       }
       .example {
         display: flex;
         align-items: center;
-        gap: 36px;
+        gap: 31px;
       }
       .speech {
         display: flex;
@@ -54,11 +58,11 @@
       .speech i {
         width: 7px;
         flex: none;
-        background: #b34d63;
+        background: #ae4a5b;
         border-radius: 4px;
       }
       .transcript {
-        font-size: 53px;
+        font-size: 55px;
         font-weight: 600;
         letter-spacing: -0.03em;
       }
@@ -78,7 +82,7 @@
     <main class="page">
       <h1></h1>
       <div class="example">
-        <img class="app" src="/nee/nee-icon.webp" alt="" />
+        <img class="product" src="/nee/nee-favicon.svg" alt="" />
         <div class="speech"></div>
         <div class="transcript"></div>
       </div>
