@@ -16,58 +16,49 @@
         display: grid;
         place-items: center;
         align-content: center;
-        gap: 54px;
+        gap: 66px;
         width: 100vw;
         height: 100vh;
         overflow: hidden;
         background: #f5f5f7;
         color: #1d1d1f;
       }
-      .brand {
-        display: flex;
-        align-items: center;
-        gap: 18px;
-        line-height: 1;
-        font-size: 70px;
-        letter-spacing: -0.055em;
-        font-weight: 730;
-      }
-      .brand img {
-        width: 122px;
-        height: 122px;
+      .app {
+        width: 172px;
+        height: 172px;
+        filter: drop-shadow(0 6px 10px #1519221c) drop-shadow(0 1px 2px #15192212);
       }
       .page h1 {
-        font-size: 82px;
+        font-size: 86px;
         letter-spacing: -0.048em;
         font-weight: 740;
         line-height: 1.18;
         white-space: nowrap;
       }
       .page h1:lang(ja) {
-        font-size: 76px;
+        font-size: 82px;
         letter-spacing: -0.034em;
-        font-weight: 800;
+        font-weight: 750;
         font-feature-settings: "palt";
       }
       .example {
-        height: 128px;
         display: flex;
         align-items: center;
-        gap: 27px;
+        gap: 36px;
       }
       .speech {
         display: flex;
-        gap: 6px;
+        gap: 7px;
         align-items: center;
       }
       .speech i {
-        width: 6px;
+        width: 7px;
         flex: none;
         background: #b34d63;
         border-radius: 4px;
       }
       .transcript {
-        font-size: 41px;
+        font-size: 53px;
         font-weight: 600;
         letter-spacing: -0.03em;
       }
@@ -85,9 +76,9 @@
   </head>
   <body>
     <main class="page">
-      <div class="brand"><img src="/nee/nee-icon.webp" alt="" />nee.</div>
       <h1></h1>
       <div class="example">
+        <img class="app" src="/nee/nee-icon.webp" alt="" />
         <div class="speech"></div>
         <div class="transcript"></div>
       </div>
