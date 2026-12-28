@@ -5,10 +5,10 @@ export const voices = ["nee", "nene", "neo"] as const;
 
 // Refresh the pin after publishing a release. A mismatch must stop the AI before installation.
 export const installRelease = {
-  tag: "v1.0.0",
+  tag: "v1.0.1",
   asset: "nee-macos.zip",
-  hash: "207fb94854cd9006683d009281ddfff91bd09186e03b8964d6468e726ce8c973",
-  commit: "676849679d0c55143d2d0c54257f0fa32aeb8c6c",
+  hash: "d6e274f4e88e3caedcc0a688d00416da528cd7d2f68f6d9e882573f78e1756c8",
+  commit: "71d44109e938770f113d7f15b1e31f8d010fd5dc",
 } as const;
 
 const releaseLinks = [
