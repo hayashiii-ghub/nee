@@ -61,8 +61,7 @@ test("builds the nee site at the root with its social image and download link", 
   assert.match(html, /property="og:url" content="https:\/\/nee\.shigoto\.dev\/"/);
   assert.ok(html.includes(`property="og:image" content="${ogURL}"`));
   assert.ok(html.includes(`name="twitter:image" content="${ogURL}"`));
-  for (const { meta } of Object.values(siteCopy))
-    assert.ok(meta.imageAlt.includes(meta.cardTitle.join(meta === siteCopy.en.meta ? " " : "")));
+  for (const { meta } of Object.values(siteCopy)) assert.ok(meta.imageAlt.includes(meta.cardTitle));
   const faviconHash = createHash("sha256")
     .update(readFileSync(join(distRoot, "nee/nee-favicon.svg")))
     .digest("hex")
