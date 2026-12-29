@@ -5,11 +5,15 @@ export const voices = ["nee", "nene", "neo"] as const;
 
 // Refresh the pin after publishing a release. A mismatch must stop the AI before installation.
 export const installRelease = {
-  tag: "v1.0.1",
-  asset: "nee-macos.zip",
-  hash: "d6e274f4e88e3caedcc0a688d00416da528cd7d2f68f6d9e882573f78e1756c8",
-  commit: "71d44109e938770f113d7f15b1e31f8d010fd5dc",
+  tag: "v1.0.2",
+  asset: "nee-macos.dmg",
+  hash: "b6abb62a34e079b8171a65f82fb82ee92c5df814c5e73827a758db18ea8203eb",
+  commit: "35f0b1f641968d073984800b6d68b3d4056a30bf",
 } as const;
+
+// Keep the guide and AI verification tied to the same published asset during the DMG rollout.
+const diskImage = installRelease.asset.endsWith(".dmg");
+const warningName = diskImage ? installRelease.asset : "nee";
 
 const releaseLinks = [
   repositoryUrl + "/tree/" + installRelease.commit,
@@ -87,20 +91,22 @@ export const siteCopy = {
     launch: {
       downloadTitle: "After downloading",
       downloadHint: "Find the downloaded file in Finder.",
-      downloadSteps: [
-        ["Unzip ", installRelease.asset, "."],
-        ["Double-click ", "nee", " inside."],
-        ["Choose ", "Install & Open", " if prompted."],
-      ],
+      downloadSteps: diskImage
+        ? ([
+            ["Open ", installRelease.asset, "."],
+            ["Drag ", "nee.", " to Applications."],
+            ["Open ", "nee.", " from Applications."],
+          ] as const)
+        : ([
+            ["Unzip ", installRelease.asset, "."],
+            ["Double-click ", "nee", " inside."],
+            ["Choose ", "Install & Open", " if prompted."],
+          ] as const),
       blockedAction: "I see an alert",
       opened: "It opened",
       match: "Does this match your alert?",
       same: "Same alert",
       unsure: "Different or unsure",
-      trust: "Before opening nee",
-      trustBody: "Do you trust the source and have you verified the download hasn’t been modified?",
-      no: "Not sure",
-      yes: "Verified",
       stop: "Leave the app closed",
       stopBody:
         "Check with the developer before continuing. Never open a damaged file or one flagged as malware.",
@@ -112,39 +118,38 @@ export const siteCopy = {
       example: "Example",
       apple: "Apple Support",
       steps: [
-        ["Click Done to dismiss the alert", "This app has not been notarized by Apple."],
+        ["Click Done", "This app has not been notarized by Apple."],
         [
           "Open System Settings",
-          "Open the Apple menu in the top left corner of your screen and choose System Settings.",
+          "Choose System Settings from the Apple menu at the top left of your screen.",
         ],
+        ["Select Privacy & Security", "Scroll down the sidebar in System Settings."],
         [
-          "Select Privacy & Security",
-          "Scroll down the sidebar in System Settings and click Privacy & Security.",
+          "Find the file under Security",
+          "Scroll down on the right and check the name. Choose Open Anyway only if you trust the source and know the file hasn’t been altered.",
         ],
-        ["Find nee under Security", "Scroll down on the right and choose Open Anyway next to nee."],
         [
           "Confirm on your Mac",
-          "Check that the alert names nee, then select Open or Open Anyway. If prompted, authenticate on your Mac.",
+          "Check the filename and choose Open Anyway again. Use Touch ID or an administrator password on your Mac if asked.",
         ],
       ],
-      warning: "If macOS reports malware or a damaged file, stop. Don’t open the app.",
-      blocked: "Can’t find the button?",
-      hint: "The option appears for about an hour after you try to open the app. If that time has passed, try opening nee again and check Settings.",
-      unverified: "“nee” Not Opened",
-      reason: "Apple couldn’t verify that “nee” is safe to open.",
+      warning: "Stop if macOS detects malware, reports damage or you’re unsure.",
+      blocked: "Can’t find Open Anyway?",
+      hint: "This option appears for about an hour after you try to open the file. After that, try opening the same file again.",
+      unverified: `“${warningName}” Not Opened`,
+      reason: `Apple could not verify that “${warningName}” is free of malware that may harm your Mac or compromise your privacy.`,
       trash: "Move to Trash",
       done: "Done",
       about: "About This Mac",
       settings: "System Settings…",
-      general: "General",
-      access: "Accessibility",
+      lock: "Lock Screen",
+      users: "Users & Groups",
       privacy: "Privacy & Security",
       security: "Security",
-      denied: "“nee” was blocked from opening.",
+      denied: `“${warningName}” was blocked to protect your Mac.`,
       anyway: "Open Anyway",
-      confirm: "Open “nee”?",
-      cancel: "Cancel",
-      open: "Open",
+      confirm: `Open “${warningName}”?`,
+      confirmReason: "Only open this file if you’re sure it’s from a trustworthy source.",
     },
     requirement: "macOS 26+ · Apple Silicon",
     usage: {
@@ -233,20 +238,22 @@ export const siteCopy = {
     launch: {
       downloadTitle: "ダウンロードが終わったら",
       downloadHint: "Finderで保存先を開いてください。",
-      downloadSteps: [
-        ["", installRelease.asset, " を展開"],
-        ["中の「", "nee", "」をダブルクリック"],
-        ["「", "Install & Open", "」が出たら押す"],
-      ],
+      downloadSteps: diskImage
+        ? ([
+            ["", installRelease.asset, " を開く"],
+            ["「nee.」を ", "Applications", " にドラッグ"],
+            ["アプリケーションから「", "nee.", "」を開く"],
+          ] as const)
+        : ([
+            ["", installRelease.asset, " を展開"],
+            ["中の「", "nee", "」をダブルクリック"],
+            ["「", "Install & Open", "」が出たら押す"],
+          ] as const),
       blockedAction: "警告が出た",
       opened: "開けました",
       match: "この警告が出ましたか？",
       same: "同じ警告です",
       unsure: "違う・わからない",
-      trust: "「nee」を開く前に",
-      trustBody: "信頼できる配布元から入手し、|改ざんがないことを確認できましたか？",
-      no: "確認できない",
-      yes: "確認できました",
       stop: "アプリを開かないでください",
       stopBody: "破損やマルウェアの警告が出たときや、判断に迷うときは配布元にご相談ください。",
       title: "初回の警告が出たら",
@@ -259,37 +266,34 @@ export const siteCopy = {
       steps: [
         ["「完了」で警告を閉じる", "このアプリはAppleの公証を受けていません。"],
         ["システム設定を開く", "画面左上のアップルメニューから|「システム設定」を選びます。"],
+        ["プライバシーとセキュリティ", "システム設定の左側を下にスクロールして選びます。"],
         [
-          "プライバシーとセキュリティを選ぶ",
-          "設定画面の左側を下にスクロールして、|「プライバシーとセキュリティ」をクリックします。",
+          "「セキュリティ」で名前を確認",
+          "右側を下にスクロールします。|配布元を信頼でき、改ざんがないと確認できたときだけ「このまま開く」を選びます。",
         ],
         [
-          "neeの項目を確認する",
-          "右側の「セキュリティ」で名前を確認し、|「このまま開く」を選びます。",
-        ],
-        [
-          "Macの確認画面で開く",
-          "アプリ名がneeであることを確かめ、|「開く」または「このまま開く」を選びます。|認証を求められたらMac側で行います。",
+          "もう一度「このまま開く」を選ぶ",
+          "同じ名前か確認してください。|認証を求められたら、MacでTouch IDまたは管理者パスワードを使います。",
         ],
       ],
-      warning: "破損やマルウェア検出の警告なら、開かずに中止してください。",
-      blocked: "開くボタンが見つからないとき",
-      hint: "表示されるのは、開こうとしてから約1時間です。時間が経っていたら、もう一度neeを開いてから設定を確認してください。",
-      unverified: "“nee”を開けませんでした",
-      reason: "Appleは“nee”に悪質なソフトウェアがないことを確認できませんでした。",
+      warning: "破損やマルウェア検出の警告が出た場合や、判断に迷う場合は開かないでください。",
+      blocked: "「このまま開く」が見つからないとき",
+      hint: "表示されるのは、開こうとしてから約1時間です。時間が経っていたら、同じファイルをもう一度開いてから設定を確認してください。",
+      unverified: `“${warningName}”は開いていません`,
+      reason: `Appleは、“${warningName}”にMacに損害を与えたり、プライバシーを侵害する可能性のあるマルウェアが含まれていないことを検証できませんでした。`,
       trash: "ゴミ箱に入れる",
       done: "完了",
       about: "このMacについて",
       settings: "システム設定…",
-      general: "一般",
-      access: "アクセシビリティ",
+      lock: "ロック画面",
+      users: "ユーザとグループ",
       privacy: "プライバシーとセキュリティ",
       security: "セキュリティ",
-      denied: "“nee”の起動がブロックされました。",
+      denied: `お使いのMacを保護するために“${warningName}”がブロックされました。`,
       anyway: "このまま開く",
-      confirm: "“nee”を開きますか？",
-      cancel: "キャンセル",
-      open: "開く",
+      confirm: `“${warningName}”を開きますか？`,
+      confirmReason:
+        "信頼できる提供元からのものであることが確認できない限り、このアプリを開かないでください。",
     },
     requirement: "macOS 26以降 · Apple Silicon",
     usage: {

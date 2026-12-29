@@ -3,7 +3,7 @@ import { createHash } from "node:crypto";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "vite-plus/test";
-import { siteCopy, voices } from "../src/copy.ts";
+import { installRelease, siteCopy, voices } from "../src/copy.ts";
 import { renderDocument } from "../src/document.ts";
 import { agents, escapeHtml, menuBarMarks, renderPage } from "../src/render.ts";
 
@@ -71,7 +71,7 @@ test("builds the nee site at the root with its social image and download link", 
       `<link rel="icon" href="/nee/nee-favicon.svg?v=${faviconHash}" type="image/svg+xml">`,
     ),
   );
-  assert.match(html, /releases\/latest\/download\/nee-macos\.zip/);
+  assert.ok(html.includes(`releases/latest/download/${installRelease.asset}`));
   assert.match(html, /isn’t notarized by Apple/);
 
   const scripts = [...html.matchAll(/<script type="module"(?: crossorigin)? src="([^"]+)"/g)].map(
@@ -108,7 +108,7 @@ for (const language of ["en", "ja"] as const) {
   test(`renders complete ${language} copy`, () => {
     const html = renderPage(language);
     const { meta, ...shown } = siteCopy[language];
-    const text = html.replace(/<\/?(?:kbd|wbr|span|mark)\b[^>]*>/g, "");
+    const text = html.replace(/<\/?(?:kbd|bdi|wbr|span|mark)\b[^>]*>/g, "");
     // The message for a voice that does not play comes from the script.
     for (const phrase of strings({ ...shown, voices: shown.voices.group }))
       assert.ok(text.includes(escapeHtml(phrase.replaceAll("|", ""))), phrase);
@@ -138,7 +138,10 @@ for (const language of ["en", "ja"] as const) {
       /<button\b(?![^>]*(?:data-(?:action="language"|voice=|guide-|request=)|type="submit"))/,
     );
     // The header and the hero are the only ways in.
-    assert.equal(html.split(`${repo}/releases/latest/download/nee-macos.zip`).length - 1, 2);
+    assert.equal(
+      html.split(`${repo}/releases/latest/download/${installRelease.asset}`).length - 1,
+      2,
+    );
     const footer = html.slice(html.indexOf("<footer"), html.indexOf("</footer>"));
     const { guide, licenses } = siteCopy[language];
     assert.deepEqual(

@@ -2,7 +2,7 @@
 
 話した言葉を入力したり、選んだ文章を読み上げたりできます。音声はMacの中で処理します。
 
-**[nee. をダウンロード](https://github.com/hayashiii-ghub/nee/releases/latest/download/nee-macos.zip)** · [デモ](https://nee.shigoto.dev/) · [更新履歴](https://github.com/hayashiii-ghub/nee/releases)
+**[nee. をダウンロード](https://github.com/hayashiii-ghub/nee/releases/latest/download/nee-macos.dmg)** · [デモ](https://nee.shigoto.dev/) · [更新履歴](https://github.com/hayashiii-ghub/nee/releases)
 
 macOS 26以降 · Apple Silicon
 
@@ -17,7 +17,8 @@ macOS 26以降 · Apple Silicon
 
 ## セットアップ
 
-ZIPを展開し、`nee.app` を開いて「Install & Open」を選びます。
+- **DMGの場合**　DMGを開き、「nee.」を「Applications」にドラッグします。アプリケーションフォルダから「nee.」を開きます。
+- **ZIPの場合**　ZIPを展開し、`nee.app` を開いて「Install & Open」を選びます。
 
 - **話して入力したい** → 初回は「Nano」を選んで「Download」を押し、マイクを許可します。
 - **読み上げだけ使いたい** → 「Read aloud only」を選び、アクセシビリティを許可します。
