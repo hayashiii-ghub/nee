@@ -22,7 +22,7 @@ export function renderDocument(
   assets: Assets,
   language: SiteLanguage = "en",
   images = { en: `${siteURL}/nee/nee-og.png`, ja: `${siteURL}/nee/nee-og-ja.png` },
-  faviconURL = "/nee/nee-favicon.svg",
+  iconPath: (file: string) => string = (file) => `/nee/${file}`,
 ): string {
   const meta = siteCopy[language].meta;
   const title = escapeHtml(meta.title);
@@ -38,7 +38,7 @@ export function renderDocument(
     name: siteName,
     url: home,
   });
-  const favicon = escapeHtml(faviconURL);
+  const icon = (file: string) => escapeHtml(iconPath(file));
   const styles = assets.styles
     .map((url) => `<link rel="stylesheet" href="${escapeHtml(url)}">`)
     .join("\n");
@@ -61,8 +61,9 @@ export function renderDocument(
 <link rel="alternate" hreflang="x-default" href="${home}">
 <meta property="og:site_name" content="${siteName}">
 <script type="application/ld+json">${website}</script>
-<link rel="icon" href="${favicon}" type="image/svg+xml">
-<link rel="shortcut icon" href="${favicon}">
+<link rel="icon" href="${icon("favicon-32.png")}" type="image/png" sizes="32x32">
+<link rel="icon" href="${icon("nee-favicon.svg")}" type="image/svg+xml">
+<link rel="apple-touch-icon" href="${icon("apple-touch-icon.png")}" sizes="180x180" data-dark-href="${icon("apple-touch-icon-dark.png")}">
 <meta property="og:title" content="${title}">
 <meta property="og:description" content="${description}">
 <meta property="og:type" content="website">
@@ -101,6 +102,6 @@ export function renderSiteDocument(
       en: `${siteURL}${versionedPath(publicDirectory, "nee/nee-og.png")}`,
       ja: `${siteURL}${versionedPath(publicDirectory, "nee/nee-og-ja.png")}`,
     },
-    versionedPath(publicDirectory, "nee/nee-favicon.svg"),
+    (file) => versionedPath(publicDirectory, `nee/${file}`),
   );
 }
