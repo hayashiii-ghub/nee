@@ -5,10 +5,10 @@ export const voices = ["nee", "nene", "neo"] as const;
 
 // Refresh the pin after publishing a release. A mismatch must stop the AI before installation.
 export const installRelease = {
-  tag: "v1.0.2",
+  tag: "v1.0.3",
   asset: "nee-macos.dmg",
-  hash: "b6abb62a34e079b8171a65f82fb82ee92c5df814c5e73827a758db18ea8203eb",
-  commit: "35f0b1f641968d073984800b6d68b3d4056a30bf",
+  hash: "7f3f58a97917eef0a80152e4b9fb3eb7d416f3da552f8164f0bbeaf61dee5cfa",
+  commit: "b347016c65852d8ce3b57c892e9890f51cf30fca",
 } as const;
 
 // Keep the guide and AI verification tied to the same published asset during the DMG rollout.
@@ -90,10 +90,10 @@ export const siteCopy = {
     ai: aiCopy.en,
     launch: {
       downloadTitle: "After downloading",
-      downloadHint: "Find the downloaded file in Finder.",
+      downloadHint: "Open your Downloads folder.",
       downloadSteps: diskImage
         ? ([
-            ["Open ", installRelease.asset, "."],
+            ["Double-click ", installRelease.asset, "."],
             ["Drag ", "nee.", " to Applications."],
             ["Open ", "nee.", " from Applications."],
           ] as const)
@@ -103,7 +103,7 @@ export const siteCopy = {
             ["Choose ", "Install & Open", " if prompted."],
           ] as const),
       blockedAction: "I see an alert",
-      opened: "It opened",
+      opened: "The app opened",
       match: "Does this match your alert?",
       same: "Same alert",
       unsure: "Different or unsure",
@@ -115,22 +115,33 @@ export const siteCopy = {
       back: "Back",
       next: "Next",
       finish: "Close",
+      resume: "Back to installation",
       example: "Example",
       apple: "Apple Support",
       steps: [
-        ["Click Done", "This app has not been notarized by Apple."],
         [
-          "Open System Settings",
-          "Choose System Settings from the Apple menu at the top left of your screen.",
-        ],
-        ["Select Privacy & Security", "Scroll down the sidebar in System Settings."],
-        [
-          "Find the file under Security",
-          "Scroll down on the right and check the name. Choose Open Anyway only if you trust the source and know the file hasn’t been altered.",
+          "Click Done",
+          "This app isn’t notarized by Apple. Click Done at the bottom to keep the file and dismiss the alert.",
         ],
         [
-          "Confirm on your Mac",
-          "Check the filename and choose Open Anyway again. Use Touch ID or an administrator password on your Mac if asked.",
+          "Click the Apple logo",
+          "Look at the far left of your Mac’s menu bar, above all your windows.",
+        ],
+        [
+          "Choose System Settings…",
+          "In the Apple menu, select the second item, just below About This Mac.",
+        ],
+        [
+          "Select Privacy & Security",
+          "Scroll down the left sidebar. Look for the blue hand just below Lock Screen.",
+        ],
+        [
+          "Check the name under Security",
+          "Scroll down on the right. Click Open Anyway beside the matching filename only if you trust the source and know the file hasn’t been altered.",
+        ],
+        [
+          "Click Open Anyway again",
+          "Check the name and choose the middle button. If your Mac asks, use Touch ID or an administrator password on your Mac.",
         ],
       ],
       warning: "Stop if macOS detects malware, reports damage or you’re unsure.",
@@ -142,6 +153,10 @@ export const siteCopy = {
       done: "Done",
       about: "About This Mac",
       settings: "System Settings…",
+      menus: ["File", "Edit", "View"],
+      search: "Search",
+      touch: "Touch ID & Password",
+      allow: "Allow applications from",
       lock: "Lock Screen",
       users: "Users & Groups",
       privacy: "Privacy & Security",
@@ -149,7 +164,8 @@ export const siteCopy = {
       denied: `“${warningName}” was blocked to protect your Mac.`,
       anyway: "Open Anyway",
       confirm: `Open “${warningName}”?`,
-      confirmReason: "Only open this file if you’re sure it’s from a trustworthy source.",
+      confirmReason:
+        "Apple cannot verify that this app is free of malware that may harm your Mac or compromise your privacy. Only open it if you’re sure it’s from a trustworthy source.",
     },
     requirement: "macOS 26+ · Apple Silicon",
     usage: {
@@ -237,10 +253,10 @@ export const siteCopy = {
     ai: aiCopy.ja,
     launch: {
       downloadTitle: "ダウンロードが終わったら",
-      downloadHint: "Finderで保存先を開いてください。",
+      downloadHint: "「ダウンロード」フォルダを開きます。",
       downloadSteps: diskImage
         ? ([
-            ["", installRelease.asset, " を開く"],
+            ["", installRelease.asset, " をダブルクリック"],
             ["「nee.」を ", "Applications", " にドラッグ"],
             ["アプリケーションから「", "nee.", "」を開く"],
           ] as const)
@@ -250,7 +266,7 @@ export const siteCopy = {
             ["「", "Install & Open", "」が出たら押す"],
           ] as const),
       blockedAction: "警告が出た",
-      opened: "開けました",
+      opened: "アプリが開いた",
       match: "この警告が出ましたか？",
       same: "同じ警告です",
       unsure: "違う・わからない",
@@ -261,30 +277,48 @@ export const siteCopy = {
       back: "戻る",
       next: "次へ",
       finish: "閉じる",
+      resume: "インストール手順に戻る",
       example: "表示例",
       apple: "Appleの解説",
       steps: [
-        ["「完了」で警告を閉じる", "このアプリはAppleの公証を受けていません。"],
-        ["システム設定を開く", "画面左上のアップルメニューから|「システム設定」を選びます。"],
-        ["プライバシーとセキュリティ", "システム設定の左側を下にスクロールして選びます。"],
+        [
+          "下の「完了」で警告を閉じる",
+          "このアプリはAppleの公証を受けていません。|「完了」を押すとファイルは残ります。",
+        ],
+        [
+          "左上のりんごマークをクリック",
+          "Macの画面のいちばん左上です。|クリックするとメニューが開きます。",
+        ],
+        [
+          "「システム設定…」を選ぶ",
+          "開いたメニューの上から2番目、|「このMacについて」のすぐ下です。",
+        ],
+        [
+          "「プライバシーとセキュリティ」を選ぶ",
+          "左の一覧を下にスクロールします。|「ロック画面」のすぐ下、青い手のアイコンが目印です。",
+        ],
         [
           "「セキュリティ」で名前を確認",
-          "右側を下にスクロールします。|配布元を信頼でき、改ざんがないと確認できたときだけ「このまま開く」を選びます。",
+          "右側を下にスクロールし、ファイル名を確認。|配布元を信頼でき、改ざんがないと確認できた場合だけ「このまま開く」を押します。",
         ],
         [
           "もう一度「このまま開く」を選ぶ",
-          "同じ名前か確認してください。|認証を求められたら、MacでTouch IDまたは管理者パスワードを使います。",
+          "名前を確認して、真ん中のボタンを押します。|認証を求められたら、MacでTouch IDか管理者パスワードを使います。",
         ],
       ],
       warning: "破損やマルウェア検出の警告が出た場合や、判断に迷う場合は開かないでください。",
       blocked: "「このまま開く」が見つからないとき",
-      hint: "表示されるのは、開こうとしてから約1時間です。時間が経っていたら、同じファイルをもう一度開いてから設定を確認してください。",
+      hint: "表示は約1時間です。時間が経ったら、同じファイルをもう一度開いてから設定を確認してください。",
       unverified: `“${warningName}”は開いていません`,
       reason: `Appleは、“${warningName}”にMacに損害を与えたり、プライバシーを侵害する可能性のあるマルウェアが含まれていないことを検証できませんでした。`,
       trash: "ゴミ箱に入れる",
       done: "完了",
       about: "このMacについて",
       settings: "システム設定…",
+      menus: ["ファイル", "編集", "表示"],
+      search: "検索",
+      touch: "Touch IDとパスワード",
+      allow: "アプリケーションの実行許可",
       lock: "ロック画面",
       users: "ユーザとグループ",
       privacy: "プライバシーとセキュリティ",
@@ -293,7 +327,7 @@ export const siteCopy = {
       anyway: "このまま開く",
       confirm: `“${warningName}”を開きますか？`,
       confirmReason:
-        "信頼できる提供元からのものであることが確認できない限り、このアプリを開かないでください。",
+        "Appleは、このアプリにMacに損害を与えたり、プライバシーを侵害する可能性のあるマルウェアが含まれていないことを検証できません。信頼できる提供元からのものであることが確認できない限り、このアプリを開かないでください。",
     },
     requirement: "macOS 26以降 · Apple Silicon",
     usage: {
