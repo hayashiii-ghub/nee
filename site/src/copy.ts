@@ -75,9 +75,9 @@ const aiCopy = {
 export const siteCopy = {
   en: {
     meta: {
-      title: "nee.",
+      title: "nee. – On-device dictation and Japanese text to speech for Mac",
       description:
-        "Your AI tells you out loud when it’s done. Dictate with Option + N, and hear selected text with Option + Shift + N. Three Japanese voices are included, and everything runs on your Mac.",
+        "Dictate with Option + N and hear selected text in three Japanese voices. This free Mac app processes audio locally and can announce when your AI finishes a task.",
       cardTitle: "Speak it. See it typed.",
       imageAlt:
         "nee. — Speak it. See it typed. The rose-colored mouth, a waveform and the typed words “Good morning”.",
@@ -168,7 +168,7 @@ export const siteCopy = {
       confirmReason:
         "Apple cannot verify that this app is free of malware that may harm your Mac or compromise your privacy. Only open it if you’re sure it’s from a trustworthy source.",
     },
-    requirement: "macOS 26+ · Apple Silicon",
+    requirement: "Free · macOS 26+ · Apple Silicon",
     short: {
       title: "Hayayuki features nee.",
       detail: "59 sec · In Japanese",
@@ -246,9 +246,9 @@ export const siteCopy = {
   },
   ja: {
     meta: {
-      title: "nee.",
+      title: "nee.｜Macで音声入力と日本語の読み上げができる無料アプリ",
       description:
-        "AIの作業が終わると、声で知らせてくれます。Option + N で音声入力、Option + Shift + N で選んだ文章の読み上げもできます。日本語の3つの声が入っていて、録音も文字起こしも読み上げもMacの中で行います。",
+        "nee. は音声入力と日本語の読み上げをMacの中で処理する無料アプリです。Option + N で話した言葉を入力し、選んだ文章は3つの声で読み上げられます。AIの作業完了も声で知らせます。",
       cardTitle: "話した声が、文字になる。",
       imageAlt:
         "nee.「話した声が、文字になる。」ローズ色の口と波形の横に「おはよう」と入力された様子。",
@@ -338,7 +338,7 @@ export const siteCopy = {
       confirmReason:
         "Appleは、このアプリにMacに損害を与えたり、プライバシーを侵害する可能性のあるマルウェアが含まれていないことを検証できません。信頼できる提供元からのものであることが確認できない限り、このアプリを開かないでください。",
     },
-    requirement: "macOS 26以降 · Apple Silicon",
+    requirement: "無料 · macOS 26以降 · Apple Silicon",
     short: {
       title: "はやゆきさんに|紹介されました！",
       detail: "YouTube ショート · 59秒",
