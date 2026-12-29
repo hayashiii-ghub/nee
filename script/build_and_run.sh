@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # usage: build_and_run.sh [run|install|package]
 # run builds dist/nee.app and opens it. install also copies it to /Applications and opens that copy.
-# package builds release NEE_VERSION into dist/nee-macos.zip with a signed dist/appcast.xml, and opens nothing.
+# package builds release NEE_VERSION into dist/nee-macos.{dmg,zip} with a signed dist/appcast.xml, and opens nothing.
 set -euo pipefail
 
 MODE="${1:-run}"
@@ -181,6 +181,7 @@ case "$MODE" in
     /usr/bin/open -n "$APP_BUNDLE"
     ;;
   package)
+    DMG_PATH="$ROOT_DIR/dist/nee-macos.dmg"
     ZIP_PATH="$ROOT_DIR/dist/nee-macos.zip"
     APPCAST_PATH="$ROOT_DIR/dist/appcast.xml"
     work_dir="$(mktemp -d)"
@@ -190,6 +191,7 @@ case "$MODE" in
     ditto -x -k "$ZIP_PATH" "$work_dir/check"
     codesign --verify --deep --strict "$work_dir/check/nee.app"
     verify_reader "$work_dir/check/nee.app/Contents/Resources/Chibi"
+    bash "$ROOT_DIR/script/create_dmg.sh" "$work_dir/check/nee.app" "$DMG_PATH" "$SIGNING_IDENTITY"
     # generate_appcast describes every archive in a folder, so it gets one holding only this zip.
     mkdir "$work_dir/archives"
     cp "$ZIP_PATH" "$work_dir/archives/"
@@ -201,6 +203,7 @@ case "$MODE" in
       -o "$APPCAST_PATH" \
       "$work_dir/archives"
     [[ -f "$APPCAST_PATH" ]] || { echo "generate_appcast did not write $APPCAST_PATH" >&2; exit 1; }
+    echo "$DMG_PATH"
     echo "$ZIP_PATH"
     echo "$APPCAST_PATH"
     ;;
