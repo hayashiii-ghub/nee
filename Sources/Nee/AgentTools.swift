@@ -40,6 +40,15 @@ struct AgentTools: Sendable {
     private let skill = "nee-speak"
     private let manifest = ".nee-install-manifest"
 
+    // Through a CLI symlink, Bundle.main can name the directory containing the link.
+    static func appURL(for executable: URL) -> URL? {
+        let binary = executable.resolvingSymlinksInPath()
+        let app = binary.deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+        guard app.pathExtension == "app",
+              binary.path == app.appendingPathComponent("Contents/MacOS/nee").path else { return nil }
+        return app
+    }
+
     init(app: URL = Bundle.main.bundleURL, home: URL = FileManager.default.homeDirectoryForCurrentUser) {
         self.app = app.standardizedFileURL
         self.home = home.resolvingSymlinksInPath().standardizedFileURL
@@ -166,8 +175,12 @@ struct AgentTools: Sendable {
             FileHandle.standardError.write(Data((usage + "\n").utf8))
             return 1
         }
+        guard let executable = Bundle.main.executableURL, let app = appURL(for: executable) else {
+            print(Status.unavailable.rawValue)
+            return 1
+        }
         do {
-            let state = try AgentTools().perform(action, for: client)
+            let state = try AgentTools(app: app).perform(action, for: client)
             print(state.rawValue)
             return state == .unavailable || state == .conflict ? 1 : 0
         } catch {
