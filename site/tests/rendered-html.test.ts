@@ -84,7 +84,9 @@ test("builds the nee site at the root with its social image and download link", 
   assert.ok(styles.length > 0);
   const referenced = new Set<string>();
   const localized = readFileSync(join(distRoot, "ja/index.html"), "utf8");
-  for (const match of (html + localized).matchAll(/(?:src|srcset|href|content)="([^"]+)"/g)) {
+  for (const match of (html + localized).matchAll(
+    /(?:src|srcset|href|data-dark-href|content)="([^"]+)"/g,
+  )) {
     const value = match[1]!;
     if (!value.startsWith("/") && !value.startsWith("https://nee.shigoto.dev/")) continue;
     const pathname = new URL(value, "https://nee.shigoto.dev").pathname;
@@ -135,7 +137,7 @@ for (const language of ["en", "ja"] as const) {
     const html = renderPage(language);
     assert.doesNotMatch(
       html,
-      /<button\b(?![^>]*(?:data-(?:action="language"|voice=|guide-|request=|minimize-short\b)|type="submit"))/,
+      /<button\b(?![^>]*(?:data-(?:action="language"|voice=|guide-|request=|dismiss-short\b)|type="submit"))/,
     );
     // The header and the hero are the only ways in.
     assert.equal(
@@ -167,7 +169,9 @@ for (const language of ["en", "ja"] as const) {
     assert.ok(html.includes(`<dialog id="shortPlayer"`));
     assert.ok(html.includes(`href="${url}" target="_blank" rel="noopener noreferrer"`));
     assert.doesNotMatch(html, /<iframe\b|src="https:\/\/(?:i\.ytimg|www\.youtube)/);
-    assert.equal(html.match(/data-minimize-short/g)?.length, 1);
+    assert.equal(html.match(/data-dismiss-short/g)?.length, 1);
+    assert.equal(html.match(/class="shortOffer"/g)?.length, 1);
+    assert.ok(html.includes(`data-dismiss-short aria-label="${siteCopy[language].short.dismiss}"`));
   });
 
   test(`plays the three voices of the ${language} page on demand`, () => {
@@ -255,7 +259,7 @@ test("escapes translated text, HTML attributes, and generated asset URLs", () =>
     { scripts: ['/assets/a"><img>.js'], styles: ['/assets/a" onload="x.css'] },
     "en",
     { en: '/nee/a"><img>.png', ja: '/nee/b"><img>.png' },
-    '/nee/a" onload="x.svg',
+    () => '/nee/a" onload="x.svg',
   );
   assert.ok(document.includes('src="/assets/a&quot;&gt;&lt;img&gt;.js"'));
   assert.ok(document.includes('href="/assets/a&quot; onload=&quot;x.css"'));
@@ -374,5 +378,31 @@ test("connects both published languages and identifies the app in search results
     assert.ok(
       copy.requirement.startsWith(lang === "ja" ? "無料 · macOS 26以降" : "Free · macOS 26+"),
     );
+  }
+});
+
+test("keeps transparent browser icons separate from both opaque Home Screen icons", () => {
+  const read = (path: string) => readFileSync(join(distRoot, path));
+  const asset = (file: string) => read("nee/" + file);
+  const version = (file: string) =>
+    createHash("sha256").update(asset(file)).digest("hex").slice(0, 12);
+  const tab = asset("favicon-32.png");
+  assert.deepEqual([tab.readUInt32BE(16), tab.readUInt32BE(20), tab[25]], [32, 32, 6]);
+  const light = "apple-touch-icon.png";
+  const dark = "apple-touch-icon-dark.png";
+  for (const file of [light, dark]) {
+    const png = asset(file);
+    assert.deepEqual([png.readUInt32BE(16), png.readUInt32BE(20), png[25]], [180, 180, 2]);
+  }
+  assert.notEqual(version(light), version(dark));
+  for (const path of ["index.html", "ja/index.html"]) {
+    const html = read(path).toString();
+    assert.ok(
+      html.includes(`rel="icon" href="/nee/favicon-32.png?v=${version("favicon-32.png")}"`),
+    );
+    const links = html.match(/<link rel="apple-touch-icon"[^>]*>/g);
+    assert.equal(links?.length, 1);
+    assert.ok(links?.[0]?.includes(`href="/nee/${light}?v=${version(light)}"`));
+    assert.ok(links?.[0]?.includes(`data-dark-href="/nee/${dark}?v=${version(dark)}"`));
   }
 });
