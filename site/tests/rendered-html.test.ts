@@ -131,11 +131,11 @@ for (const language of ["en", "ja"] as const) {
     );
   });
 
-  test(`keeps the ${language} page to listening, language, download and install controls`, () => {
+  test(`keeps the ${language} page to media, language, download and install controls`, () => {
     const html = renderPage(language);
     assert.doesNotMatch(
       html,
-      /<button\b(?![^>]*(?:data-(?:action="language"|voice=|guide-|request=)|type="submit"))/,
+      /<button\b(?![^>]*(?:data-(?:action="language"|voice=|guide-|request=|minimize-short\b)|type="submit"))/,
     );
     // The header and the hero are the only ways in.
     assert.equal(
@@ -154,6 +154,20 @@ for (const language of ["en", "ja"] as const) {
     );
     for (const [, target] of html.matchAll(/href="#([^"]+)"/g))
       assert.equal(html.split(`id="${target}"`).length, 2, `Missing or duplicate target ${target}`);
+  });
+
+  test(`offers the ${language} Short without loading a player before a click`, () => {
+    const html = renderPage(language);
+    const url = "https://www.youtube.com/shorts/y1keomOQZgw";
+    assert.ok(
+      html.includes(
+        `class="shortLink" href="${url}" aria-haspopup="dialog" aria-controls="shortPlayer"`,
+      ),
+    );
+    assert.ok(html.includes(`<dialog id="shortPlayer"`));
+    assert.ok(html.includes(`href="${url}" target="_blank" rel="noopener noreferrer"`));
+    assert.doesNotMatch(html, /<iframe\b|src="https:\/\/(?:i\.ytimg|www\.youtube)/);
+    assert.equal(html.match(/data-minimize-short/g)?.length, 1);
   });
 
   test(`plays the three voices of the ${language} page on demand`, () => {

@@ -1,4 +1,11 @@
-import { installRelease, repositoryUrl, siteCopy, type SiteLanguage, voices } from "./copy";
+import {
+  installRelease,
+  repositoryUrl,
+  shortId,
+  siteCopy,
+  type SiteLanguage,
+  voices,
+} from "./copy";
 
 const downloadUrl = `${repositoryUrl}/releases/latest/download/${installRelease.asset}`;
 // In the order of the app's Integrations page: the file name of the app's own mark, the name, and
@@ -502,6 +509,36 @@ function renderHeader(language: SiteLanguage) {
   </header>`;
 }
 
+const shortUrl = `https://www.youtube.com/shorts/${shortId}`;
+
+function renderShort(language: SiteLanguage) {
+  const text = siteCopy[language].short;
+  return `<div class="shortOffer">
+    <a class="shortLink" href="${shortUrl}" aria-haspopup="dialog" aria-controls="shortPlayer">
+      <span class="shortPhoto" aria-hidden="true"></span>
+      <span class="shortText">
+        <strong>${prose(text.title)}</strong>
+        <span class="shortDetail">${symbol("play")}${escapeHtml(text.detail)}</span>
+      </span>
+      <span class="shortPlay">${symbol("play")}<span class="sr">${escapeHtml(text.play)}</span></span>
+    </a>
+    <button type="button" data-minimize-short aria-label="${escapeHtml(text.minimize)}">${icon("close")}</button>
+  </div>`;
+}
+
+function renderShortPlayer(language: SiteLanguage) {
+  const text = siteCopy[language].short;
+  return `<dialog id="shortPlayer" aria-label="${escapeHtml(text.title.replaceAll("|", ""))}">
+    <div class="shortSheet">
+      <div class="shortBar">
+        <a href="${shortUrl}" target="_blank" rel="noopener noreferrer">${escapeHtml(text.open)}${icon("external")}</a>
+        <form method="dialog"><button type="submit" aria-label="${escapeHtml(text.close)}">${icon("close")}</button></form>
+      </div>
+      <div class="shortVideo"></div>
+    </div>
+  </dialog>`;
+}
+
 function renderHero(language: SiteLanguage) {
   const copy = siteCopy[language];
   return `<section class="hero" id="top" aria-labelledby="nee-title">
@@ -512,6 +549,7 @@ function renderHero(language: SiteLanguage) {
       <a class="button plain" href="${repositoryUrl}" data-launch="ai" aria-haspopup="dialog">${escapeHtml(copy.ai.action)}</a>
     </div>
     <p class="requirement">${escapeHtml(copy.requirement)}</p>
+    ${renderShort(language)}
   </section>`;
 }
 
@@ -564,6 +602,7 @@ export function renderPage(language: SiteLanguage, preview = false): string {
     </footer>`,
     renderLaunchGuide(language),
     renderAI(language),
+    renderShortPlayer(language),
     "</div>",
   ].join("");
 }
