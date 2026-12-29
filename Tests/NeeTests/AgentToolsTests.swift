@@ -38,6 +38,24 @@ struct AgentToolsTests {
         try body(AgentToolsFixture(in: root))
     }
 
+    @Test func linkedCLIUsesTheSameAppAndSkillAsDirectLaunch() throws {
+        try fixture { sample in
+            let direct = sample.installer
+            let binary = direct.app.appendingPathComponent("Contents/MacOS/nee")
+            let link = direct.home.appendingPathComponent("nee")
+            try files.createSymbolicLink(at: link, withDestinationURL: binary)
+            let app = try #require(AgentTools.appURL(for: link))
+            #expect(app == AgentTools.appURL(for: binary))
+            let linked = AgentTools(app: app, home: direct.home)
+            for client in AgentClient.allCases {
+                #expect(try linked.perform(.setup, for: client) == .installed)
+                #expect(direct.check(client) == .installed)
+            }
+            #expect(try files.destinationOfSymbolicLink(atPath: link.path) == binary.path)
+            #expect(AgentTools.appURL(for: direct.home.appendingPathComponent("bin/nee")) == nil)
+        }
+    }
+
     @MainActor @Test func integrationStatesFollowOnlyTheChosenTool() async throws {
         let root = URL.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? files.removeItem(at: root) }
