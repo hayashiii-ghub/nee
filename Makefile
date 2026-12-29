@@ -9,6 +9,8 @@ build:
 check:
 	NEE_CHIBI_DIR="$(NEE_CHIBI_DIR)" swift test
 	bash -n script/build_and_run.sh
+	bash -n script/create_dmg.sh
+	bash -n script/layout_dmg.sh
 	bash -n script/engine_version.sh
 	bash -n script/fetch_engine.sh
 	bash -n script/prepare_chibi.sh
