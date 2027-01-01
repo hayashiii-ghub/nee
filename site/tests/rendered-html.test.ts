@@ -3,7 +3,7 @@ import { createHash } from "node:crypto";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "vite-plus/test";
-import { installRelease, siteCopy, voices } from "../src/copy.ts";
+import { installRelease, shorts, siteCopy, voices } from "../src/copy.ts";
 import { renderDocument } from "../src/document.ts";
 import { agents, escapeHtml, menuBarMarks, renderPage } from "../src/render.ts";
 
@@ -92,8 +92,8 @@ test("builds the nee site at the root with its social image and download link", 
     const pathname = new URL(value, "https://nee.shigoto.dev").pathname;
     if (pathname !== "/") referenced.add(pathname);
   }
-  for (const style of styles) {
-    const css = readFileSync(join(distRoot, style.slice(1)), "utf8");
+  const sheets = styles.map((style) => readFileSync(join(distRoot, style.slice(1)), "utf8"));
+  for (const css of [html, localized, ...sheets]) {
     for (const match of css.matchAll(/url\(["']?(\/nee\/[^"')]+)["']?\)/g))
       referenced.add(match[1]!);
   }
@@ -137,7 +137,7 @@ for (const language of ["en", "ja"] as const) {
     const html = renderPage(language);
     assert.doesNotMatch(
       html,
-      /<button\b(?![^>]*(?:data-(?:action="language"|voice=|guide-|request=|dismiss-short\b)|type="submit"))/,
+      /<button\b(?![^>]*(?:data-(?:action="language"|voice=|guide-|request=|dismiss-short\b|short-step=)|type="submit"))/,
     );
     // The header and the hero are the only ways in.
     assert.equal(
@@ -158,16 +158,36 @@ for (const language of ["en", "ja"] as const) {
       assert.equal(html.split(`id="${target}"`).length, 2, `Missing or duplicate target ${target}`);
   });
 
-  test(`offers the ${language} Short without loading a player before a click`, () => {
+  test(`offers the ${language} Shorts newest first without loading YouTube before a click`, () => {
     const html = renderPage(language);
-    const url = "https://www.youtube.com/shorts/y1keomOQZgw";
+    const ids = ["F4xVVA0MWmI", "y1keomOQZgw"];
+    assert.deepEqual(
+      shorts.map((video) => video.id),
+      ids,
+    );
+    assert.deepEqual(
+      Array.from(
+        html.matchAll(
+          /class="shortLink" href="https:\/\/www.youtube.com\/shorts\/([\w-]+)" aria-haspopup="dialog" aria-controls="shortPlayer" data-layer="(\d+)"/g,
+        ),
+        (match) => match.slice(1),
+      ),
+      ids.map((id, i) => [id, String(i)]),
+    );
+    for (const video of shorts) {
+      assert.ok(html.includes(`url('${video.poster}')`));
+      assert.ok(html.includes(escapeHtml(video[language])));
+      assert.ok(existsSync(join(distRoot, video.poster)));
+    }
+    assert.equal(html.match(/<dialog id="shortPlayer"/g)?.length, 1);
     assert.ok(
       html.includes(
-        `class="shortLink" href="${url}" aria-haspopup="dialog" aria-controls="shortPlayer"`,
+        `href="https://www.youtube.com/shorts/${ids[0]}" target="_blank" rel="noopener noreferrer"`,
       ),
     );
-    assert.ok(html.includes(`<dialog id="shortPlayer"`));
-    assert.ok(html.includes(`href="${url}" target="_blank" rel="noopener noreferrer"`));
+    for (const step of [-1, 1]) {
+      assert.equal(html.split(`data-short-step="${step}"`).length - 1, 2);
+    }
     assert.doesNotMatch(html, /<iframe\b|src="https:\/\/(?:i\.ytimg|www\.youtube)/);
     assert.equal(html.match(/data-dismiss-short/g)?.length, 1);
     assert.equal(html.match(/class="shortOffer"/g)?.length, 1);
