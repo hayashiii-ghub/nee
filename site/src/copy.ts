@@ -2,7 +2,22 @@ export type SiteLanguage = "en" | "ja";
 export const siteLanguageStorageKey = "nee-language";
 export const repositoryUrl = "https://github.com/hayashiii-ghub/nee";
 export const voices = ["nee", "nene", "neo"] as const;
-export const shortId = "y1keomOQZgw";
+export const shorts = [
+  {
+    id: "F4xVVA0MWmI",
+    poster: "/nee/hayayuki-replies.jpg",
+    seconds: 50,
+    en: "Hear AI replies aloud",
+    ja: "AIの返事を声で聞く",
+  },
+  {
+    id: "y1keomOQZgw",
+    poster: "/nee/hayayuki.jpg",
+    seconds: 59,
+    en: "Dictate on your Mac",
+    ja: "Macで音声入力",
+  },
+] as const;
 
 // Refresh the pin after publishing a release. A mismatch must stop the AI before installation.
 export const installRelease = {
@@ -171,7 +186,9 @@ export const siteCopy = {
     requirement: "Free · macOS 26+ · Apple Silicon",
     short: {
       title: "Hayayuki features nee.",
-      detail: "59 sec · In Japanese",
+      previous: "Previous video",
+      next: "Next video",
+      detail: "sec · In Japanese",
       play: "Play video",
       dismiss: "Close video card",
       close: "Close video",
@@ -341,7 +358,9 @@ export const siteCopy = {
     requirement: "無料 · macOS 26以降 · Apple Silicon",
     short: {
       title: "はやゆきさんに|紹介されました！",
-      detail: "YouTube ショート · 59秒",
+      previous: "前の動画",
+      next: "次の動画",
+      detail: "YouTube ショート",
       play: "動画を再生",
       dismiss: "動画カードを閉じる",
       close: "動画を閉じる",
